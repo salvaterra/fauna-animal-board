@@ -90,14 +90,36 @@ export default function App() {
   }
 
   function scrollToResults() {
-    // Results section mounts after searched/loading flip; scroll on next paint.
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const behavior: ScrollBehavior = reduceMotion ? 'auto' : 'smooth'
+
+    const tryScroll = (triesLeft: number) => {
+      const el = document.getElementById('results')
+      if (!el) {
+        if (triesLeft > 0) {
+          requestAnimationFrame(() => tryScroll(triesLeft - 1))
+        }
+        return
+      }
+
+      // Use absolute document position so this stays correct when the user
+      // already scrolled the page or the internal card grid.
+      const scroller = document.scrollingElement ?? document.documentElement
+      const top = el.getBoundingClientRect().top + scroller.scrollTop - 8
+      scroller.scrollTo({ top: Math.max(0, top), behavior })
+    }
+
+    // Two frames: React commit + layout after .has-results unlocks overflow.
     requestAnimationFrame(() => {
-      document.getElementById('results')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
+      requestAnimationFrame(() => tryScroll(16))
     })
   }
+
+  // Re-run after loading flips — result height changes and prior scroll can miss.
+  useEffect(() => {
+    if (!searched && !loading) return
+    scrollToResults()
+  }, [searched, loading])
 
   async function runSearch(term: string, options?: { announce?: boolean }) {
     const next = term.trim()
@@ -108,7 +130,7 @@ export default function App() {
     setLoading(true)
     setError(null)
     setSearched(true)
-    scrollToResults()
+    // Scroll is handled by the searched/loading effect so it tracks layout.
 
     try {
       const nextResponse = await searchAnimals(next)

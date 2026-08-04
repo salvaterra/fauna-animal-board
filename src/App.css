@@ -349,6 +349,7 @@
   display: grid;
   gap: 1rem;
   padding-top: 0.5rem;
+  scroll-margin-top: 0.75rem;
 }
 
 .results__header h2 {
