@@ -526,8 +526,20 @@ export async function searchAnimals(query: string): Promise<SearchResult[]> {
 
   // Phrase queries like "lion running" lead with matching photographs.
   if (phrase) {
-    const topSpecies = species.slice(0, 3)
-    if (photos.length === 0 && species.length === 0) return []
+    const topSpecies = species
+      .filter((item) => {
+        const animalPart = tokens(trimmed)
+          .filter((t) => !ACTION_WORDS.has(t))
+          .join(' ')
+        const name = normalize(item.name)
+        return (
+          name === animalPart ||
+          name === normalize(trimmed) ||
+          (animalPart.length > 0 && name.startsWith(animalPart) && tokens(item.name).length <= tokens(animalPart).length + 1)
+        )
+      })
+      .slice(0, 2)
+    if (photos.length === 0 && topSpecies.length === 0) return species.slice(0, 8)
     return [...photos, ...topSpecies]
   }
 
