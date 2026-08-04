@@ -1,12 +1,8 @@
 import { startTransition, useEffect, useState } from 'react'
-import {
-  SUGGESTED_ANIMALS,
-  getAnimalDetail,
-  getPhotoDetail,
-  searchAnimals,
-} from './api/animals'
+import { getAnimalDetail, getPhotoDetail, searchAnimals } from './api/animals'
 import { AnimalDetailModal } from './components/AnimalDetail'
 import { AnimalGrid } from './components/AnimalGrid'
+import { CuratedAnimalGrid } from './components/CuratedAnimalGrid'
 import { SearchBar } from './components/SearchBar'
 import type {
   AnimalDetail,
@@ -133,8 +129,7 @@ export default function App() {
           </h1>
           <p className="hero__headline">Find any animal. See it clearly.</p>
           <p className="hero__lede">
-            We identify the animal first, then show photographs from that
-            animal’s pages — not random keyword matches.
+            Search by name or scene — or tap an animal below for a fast start.
           </p>
 
           <SearchBar
@@ -144,27 +139,20 @@ export default function App() {
             onSubmit={() => runSearch(query)}
           />
 
-          <div className="suggestions" aria-label="Suggested searches">
-            {SUGGESTED_ANIMALS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => {
-                  setQuery(suggestion)
-                  void runSearch(suggestion)
-                }}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-
           <p className="credit">
             Animals via Wikidata & iNaturalist · Photos from their Wikipedia /
             iNaturalist pages
           </p>
         </div>
       </header>
+
+      <CuratedAnimalGrid
+        activeQuery={response.query || query}
+        onSelect={(animal) => {
+          setQuery(animal.query)
+          void runSearch(animal.query)
+        }}
+      />
 
       {(searched || loading) && (
         <main className="results" id="results">
