@@ -4,7 +4,7 @@ import { AacBoard } from './components/AacBoard'
 import { AnimalDetailModal } from './components/AnimalDetail'
 import { AnimalGrid } from './components/AnimalGrid'
 import { MessageBar } from './components/MessageBar'
-import { SearchBar } from './components/SearchBar'
+import { SearchPanel } from './components/SearchPanel'
 import type { CuratedAnimal, AnimalCategory } from './data/curatedAnimals'
 import { CURATED_ANIMALS } from './data/curatedAnimals'
 import {
@@ -59,6 +59,7 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [activeAnimalId, setActiveAnimalId] = useState<string | null>(null)
   const [category, setCategory] = useState<AnimalCategory>('all')
+  const [searchOpen, setSearchOpen] = useState(false)
 
   const [selection, setSelection] = useState<Selection | null>(null)
   const [detail, setDetail] = useState<AnimalDetail | null>(null)
@@ -232,26 +233,26 @@ export default function App() {
           onToggleVoice={() => setVoice(!voiceEnabled)}
         />
 
-        <div className="search-row">
-          <SearchBar
-            value={query}
-            loading={loading}
-            onChange={setQuery}
-            onSubmit={() => {
-              if (!query.trim()) return
-              setMessage(query.trim())
-              setActiveAnimalId(null)
-              void runSearch(query)
-            }}
-          />
-        </div>
-
         <AacBoard
           category={category}
           activeId={activeAnimalId}
           onCategoryChange={setCategory}
           onSelect={(animal) => {
             void onPickAnimal(animal)
+          }}
+        />
+
+        <SearchPanel
+          open={searchOpen}
+          value={query}
+          loading={loading}
+          onToggle={() => setSearchOpen((open) => !open)}
+          onChange={setQuery}
+          onSubmit={() => {
+            if (!query.trim()) return
+            setMessage(query.trim())
+            setActiveAnimalId(null)
+            void runSearch(query)
           }}
         />
 
@@ -282,7 +283,7 @@ export default function App() {
 
             {!loading && !error && total === 0 && searched && (
               <p className="status">
-                Try another picture on the board, or type a name above.
+                Try another picture card, or open typed search below the board.
               </p>
             )}
 
@@ -319,8 +320,8 @@ export default function App() {
         )}
 
         <p className="credit">
-          Tap a yellow picture to hear the word and see photos. Voice uses your
-          device speaker.
+          Tap a yellow picture card to hear the word and see photos. Typed
+          search stays hidden until you need it.
         </p>
       </div>
 
