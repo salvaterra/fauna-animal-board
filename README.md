@@ -1,4 +1,4 @@
-# Fauna
+# Anthony’s Zoo
 
 An AAC-style **animal picture board** inspired by communication apps like Proloquo2Go. Tap a picture to hear the animal’s name and see photographs.
 
@@ -35,7 +35,7 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 ## How it works
 
 1. **Choose** — tap a yellow picture button (or type a name).
-2. **Speak** — Fauna says the word aloud.
+2. **Speak** — Anthony’s Zoo says the word aloud.
 3. **See** — photos load for that animal entity only (not random keyword image search).
 
 No API keys required.

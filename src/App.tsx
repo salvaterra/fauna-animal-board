@@ -68,7 +68,7 @@ export default function App() {
       >
         <header className="aac-top">
           <h1 className="aac-brand">
-            Fau<span>na</span>
+            Anthony’s <span>Zoo</span>
           </h1>
           <p className="aac-help">Picture board for animals</p>
         </header>
