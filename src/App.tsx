@@ -315,11 +315,6 @@ export default function App() {
             )}
           </main>
         )}
-
-        <p className="credit">
-          Tap a yellow picture card to hear the word and see photos. Open Search
-          tools for groups, the message bar, or typing.
-        </p>
       </div>
 
       {selection != null && (

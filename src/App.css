@@ -598,14 +598,6 @@
   color: var(--ink-muted);
 }
 
-.credit {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
 .aac-top,
 .search-panel {
   flex-shrink: 0;
