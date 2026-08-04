@@ -17,15 +17,9 @@
 /* —— Top bar —— */
 .aac-top {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-}
-
-.aac-top__brand {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
 }
 
 .aac-brand {

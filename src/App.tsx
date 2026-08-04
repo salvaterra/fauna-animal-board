@@ -217,20 +217,10 @@ export default function App() {
     <div className="app">
       <div className="app-shell">
         <header className="aac-top">
-          <div className="aac-top__brand">
-            <h1 className="aac-brand">
-              Fau<span>na</span>
-            </h1>
-            <p className="aac-help">Picture board for animals</p>
-          </div>
-          <button
-            type="button"
-            className={`aac-action${voiceEnabled ? ' is-on' : ''}`}
-            aria-pressed={voiceEnabled}
-            onClick={() => setVoice(!voiceEnabled)}
-          >
-            {voiceEnabled ? 'Voice on' : 'Voice off'}
-          </button>
+          <h1 className="aac-brand">
+            Fau<span>na</span>
+          </h1>
+          <p className="aac-help">Picture board for animals</p>
         </header>
 
         <SearchPanel
