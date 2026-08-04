@@ -1,32 +1,56 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
+import {
+  CATEGORIES,
+  type AnimalCategory,
+} from '../data/curatedAnimals'
+import { MessageBar } from './MessageBar'
 
 type SearchPanelProps = {
   open: boolean
   value: string
   loading: boolean
+  message: string
+  speaking: boolean
+  voiceEnabled: boolean
+  category: AnimalCategory
   onToggle: () => void
   onChange: (value: string) => void
   onSubmit: () => void
+  onSpeak: () => void
+  onClear: () => void
+  onToggleVoice: () => void
+  onCategoryChange: (category: AnimalCategory) => void
 }
 
+/**
+ * Full search tools panel: message text, category chips, and typed search.
+ * Collapsed by default so picture cards stay primary.
+ */
 export function SearchPanel({
   open,
   value,
   loading,
+  message,
+  speaking,
+  voiceEnabled,
+  category,
   onToggle,
   onChange,
   onSubmit,
+  onSpeak,
+  onClear,
+  onToggleVoice,
+  onCategoryChange,
 }: SearchPanelProps) {
   const panelId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => {
-      inputRef.current?.focus()
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [open])
+  const activeCategory = CATEGORIES.find((item) => item.id === category)
+  const toggleLabel = open
+    ? 'Hide search tools'
+    : message
+      ? `Search tools · ${message}`
+      : activeCategory && activeCategory.id !== 'all'
+        ? `Search tools · ${activeCategory.label}`
+        : 'Search tools'
 
   return (
     <section className={`search-panel${open ? ' is-open' : ''}`}>
@@ -37,17 +61,41 @@ export function SearchPanel({
         aria-controls={panelId}
         onClick={onToggle}
       >
-        <span>{open ? 'Hide typed search' : 'Type an animal name'}</span>
+        <span>{toggleLabel}</span>
         <span className="search-panel__chevron" aria-hidden="true">
           {open ? '▴' : '▾'}
         </span>
       </button>
 
-      <div
-        id={panelId}
-        className="search-panel__body"
-        hidden={!open}
-      >
+      <div id={panelId} className="search-panel__body" hidden={!open}>
+        <MessageBar
+          text={message}
+          speaking={speaking}
+          voiceEnabled={voiceEnabled}
+          onSpeak={onSpeak}
+          onClear={onClear}
+          onToggleVoice={onToggleVoice}
+        />
+
+        <div
+          className="aac-folders search-panel__chips"
+          role="tablist"
+          aria-label="Animal groups"
+        >
+          {CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={category === item.id}
+              className={`aac-folder${category === item.id ? ' is-active' : ''}`}
+              onClick={() => onCategoryChange(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <form
           className="search"
           onSubmit={(event) => {
@@ -56,7 +104,6 @@ export function SearchPanel({
           }}
         >
           <input
-            ref={inputRef}
             className="search__field"
             type="search"
             name="q"
@@ -74,8 +121,10 @@ export function SearchPanel({
             {loading ? 'Searching…' : 'Search'}
           </button>
         </form>
+
         <p className="search-panel__hint">
-          Or keep using the picture cards above — they work without typing.
+          Picture cards work anytime. Open this panel to filter groups, read the
+          message, or type a name.
         </p>
       </div>
     </section>

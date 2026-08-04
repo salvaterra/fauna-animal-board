@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react'
 import {
-  CATEGORIES,
   CURATED_ANIMALS,
   type AnimalCategory,
   type CuratedAnimal,
@@ -11,16 +10,10 @@ import { CachedImg } from './CachedImg'
 type AacBoardProps = {
   category: AnimalCategory
   activeId: string | null
-  onCategoryChange: (category: AnimalCategory) => void
   onSelect: (animal: CuratedAnimal) => void
 }
 
-export function AacBoard({
-  category,
-  activeId,
-  onCategoryChange,
-  onSelect,
-}: AacBoardProps) {
+export function AacBoard({ category, activeId, onSelect }: AacBoardProps) {
   const animals = useMemo(() => {
     if (category === 'all') return CURATED_ANIMALS
     return CURATED_ANIMALS.filter((animal) => animal.category === category)
@@ -32,21 +25,6 @@ export function AacBoard({
 
   return (
     <section className="aac-board" aria-label="Animal picture board">
-      <div className="aac-folders" role="tablist" aria-label="Animal groups">
-        {CATEGORIES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={category === item.id}
-            className={`aac-folder${category === item.id ? ' is-active' : ''}`}
-            onClick={() => onCategoryChange(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
       <div className="aac-grid" role="list">
         {animals.map((animal, index) => {
           const isActive = activeId === animal.id

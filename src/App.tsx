@@ -3,7 +3,6 @@ import { getAnimalDetail, getPhotoDetail, searchAnimals } from './api/animals'
 import { AacBoard } from './components/AacBoard'
 import { AnimalDetailModal } from './components/AnimalDetail'
 import { AnimalGrid } from './components/AnimalGrid'
-import { MessageBar } from './components/MessageBar'
 import { SearchPanel } from './components/SearchPanel'
 import type { CuratedAnimal, AnimalCategory } from './data/curatedAnimals'
 import { CURATED_ANIMALS } from './data/curatedAnimals'
@@ -218,25 +217,25 @@ export default function App() {
     <div className="app">
       <div className="app-shell">
         <header className="aac-top">
-          <h1 className="aac-brand">
-            Fau<span>na</span>
-          </h1>
-          <p className="aac-help">Picture board for animals</p>
+          <div className="aac-top__brand">
+            <h1 className="aac-brand">
+              Fau<span>na</span>
+            </h1>
+            <p className="aac-help">Picture board for animals</p>
+          </div>
+          <button
+            type="button"
+            className={`aac-action${voiceEnabled ? ' is-on' : ''}`}
+            aria-pressed={voiceEnabled}
+            onClick={() => setVoice(!voiceEnabled)}
+          >
+            {voiceEnabled ? 'Voice on' : 'Voice off'}
+          </button>
         </header>
-
-        <MessageBar
-          text={message}
-          speaking={speaking}
-          voiceEnabled={voiceEnabled}
-          onSpeak={() => void speakText(message)}
-          onClear={onClear}
-          onToggleVoice={() => setVoice(!voiceEnabled)}
-        />
 
         <AacBoard
           category={category}
           activeId={activeAnimalId}
-          onCategoryChange={setCategory}
           onSelect={(animal) => {
             void onPickAnimal(animal)
           }}
@@ -246,6 +245,10 @@ export default function App() {
           open={searchOpen}
           value={query}
           loading={loading}
+          message={message}
+          speaking={speaking}
+          voiceEnabled={voiceEnabled}
+          category={category}
           onToggle={() => setSearchOpen((open) => !open)}
           onChange={setQuery}
           onSubmit={() => {
@@ -254,6 +257,10 @@ export default function App() {
             setActiveAnimalId(null)
             void runSearch(query)
           }}
+          onSpeak={() => void speakText(message)}
+          onClear={onClear}
+          onToggleVoice={() => setVoice(!voiceEnabled)}
+          onCategoryChange={setCategory}
         />
 
         {(searched || loading) && (
@@ -283,7 +290,7 @@ export default function App() {
 
             {!loading && !error && total === 0 && searched && (
               <p className="status">
-                Try another picture card, or open typed search below the board.
+                Try another picture card, or open Search tools to type a name.
               </p>
             )}
 
@@ -320,8 +327,8 @@ export default function App() {
         )}
 
         <p className="credit">
-          Tap a yellow picture card to hear the word and see photos. Typed
-          search stays hidden until you need it.
+          Tap a yellow picture card to hear the word and see photos. Open Search
+          tools for groups, the message bar, or typing.
         </p>
       </div>
 
