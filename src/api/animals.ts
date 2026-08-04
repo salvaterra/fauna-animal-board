@@ -177,9 +177,14 @@ async function commonsLifePhotos(
     const photos: PhotoResult[] = []
     for (const page of Object.values(data.query?.pages ?? {})) {
       const info = page.imageinfo?.[0]
-      const url = info?.thumburl || info?.url
-      if (!url) continue
-      if (!/\.(jpe?g|png|webp)/i.test(page.title) && !/\.(jpe?g|png|webp)/i.test(url)) {
+      const rawThumb = info?.thumburl || info?.url
+      const absFull = toAbsoluteMediaUrl(info?.url || rawThumb)
+      const absThumb = toAbsoluteMediaUrl(rawThumb) || absFull
+      if (!absFull && !absThumb) continue
+      if (
+        !/\.(jpe?g|png|webp)/i.test(page.title) &&
+        !/\.(jpe?g|png|webp)/i.test(absFull || absThumb || '')
+      ) {
         continue
       }
       const title = page.title.replace(/^File:/, '').replace(/\.[^.]+$/, '')
@@ -201,8 +206,10 @@ async function commonsLifePhotos(
         scientificName: `by ${artist}`,
         photo: {
           id,
-          url: info?.url || url,
-          mediumUrl: url,
+          url: absFull || absThumb!,
+          // Prefer full file for grid display — Commons thumbs are rate-limited
+          // more often and were showing as broken while detail (full URL) worked.
+          mediumUrl: absFull || absThumb!,
           attribution: artist,
         },
         sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
@@ -268,6 +275,25 @@ function normalize(text: string): string {
     .trim()
 }
 
+/** Make media URLs safe for <img>: https absolute, no tracking junk. */
+function toAbsoluteMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  let next = url.trim()
+  if (!next) return null
+  if (next.startsWith('//')) next = `https:${next}`
+  try {
+    const parsed = new URL(next)
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (key.startsWith('utm_')) parsed.searchParams.delete(key)
+    }
+    const query = parsed.searchParams.toString()
+    return `${parsed.origin}${parsed.pathname}${query ? `?${query}` : ''}`
+  } catch {
+    return next
+  }
+}
+
+
 function tokens(text: string): string[] {
   return normalize(text).split(' ').filter(Boolean)
 }
@@ -294,16 +320,18 @@ function wikiTitleFromUrl(url?: string | null): string | null {
 }
 
 function toINatPhoto(photo: INatPhoto, fallbackId: number | string = 0): AnimalPhoto | null {
-  const medium =
+  const medium = toAbsoluteMediaUrl(
     photo.medium_url ||
-    photo.url?.replace('square', 'medium') ||
-    photo.square_url ||
-    photo.url
-  const large =
+      photo.url?.replace('square', 'medium') ||
+      photo.square_url ||
+      photo.url,
+  )
+  const large = toAbsoluteMediaUrl(
     photo.large_url ||
-    photo.original_url ||
-    photo.url?.replace('square', 'large') ||
-    medium
+      photo.original_url ||
+      photo.url?.replace('square', 'large') ||
+      medium,
+  )
   if (!medium && !large) return null
   return {
     id: photo.id ?? fallbackId,
@@ -522,7 +550,7 @@ async function wikiSummary(title: string): Promise<{
       title: data.title || title,
       description: data.description ?? null,
       extract: data.extract ?? null,
-      thumbnail: data.thumbnail?.source ?? null,
+      thumbnail: toAbsoluteMediaUrl(data.thumbnail?.source) ?? null,
       url: data.content_urls?.desktop?.page ?? `${WIKI}/wiki/${encodeURIComponent(title)}`,
     }
   } catch {
@@ -559,6 +587,10 @@ async function wikiMediaPhotos(
       if (/\.(svg|gif)$/i.test(file)) continue
       if (/status_|iucn|range_map|cladogram|logo/i.test(file)) continue
 
+      const absOriginal = toAbsoluteMediaUrl(original)
+      const absMedium = toAbsoluteMediaUrl(medium) || absOriginal
+      if (!absOriginal && !absMedium) continue
+
       const caption =
         typeof item.caption === 'string'
           ? item.caption
@@ -580,8 +612,8 @@ async function wikiMediaPhotos(
         scientificName: 'Wikipedia',
         photo: {
           id,
-          url: original || medium!,
-          mediumUrl: medium || original!,
+          url: absOriginal || absMedium!,
+          mediumUrl: absMedium || absOriginal!,
           attribution: 'Wikipedia / Wikimedia Commons',
           caption,
         },
@@ -876,8 +908,9 @@ async function searchOpenverseScene(
 
   const scored: Array<{ result: PhotoResult; score: number }> = []
   for (const image of data.results ?? []) {
-    const url = image.url || image.thumbnail
-    if (!url) continue
+    const absFull = toAbsoluteMediaUrl(image.url || image.thumbnail)
+    const absThumb = toAbsoluteMediaUrl(image.thumbnail) || absFull
+    if (!absFull && !absThumb) continue
     const score = scoreScenePhoto(
       query,
       entity,
@@ -895,8 +928,8 @@ async function searchOpenverseScene(
         scientificName: image.creator ? `by ${image.creator}` : 'Openverse',
         photo: {
           id,
-          url,
-          mediumUrl: image.thumbnail || url,
+          url: absFull || absThumb!,
+          mediumUrl: absThumb || absFull!,
           attribution:
             image.attribution ||
             [image.creator, image.license ? `CC ${image.license}` : null]
@@ -904,7 +937,7 @@ async function searchOpenverseScene(
               .join(' · ') ||
             'Openverse',
         },
-        sourceUrl: image.foreign_landing_url || url,
+        sourceUrl: image.foreign_landing_url || absFull || absThumb!,
         license: image.license
           ? `CC ${image.license}${image.license_version ? ` ${image.license_version}` : ''}`
           : 'Unknown',
@@ -954,9 +987,13 @@ async function searchCommonsScene(
   const scored: Array<{ result: PhotoResult; score: number }> = []
   for (const page of Object.values(data.query?.pages ?? {})) {
     const info = page.imageinfo?.[0]
-    const url = info?.thumburl || info?.url
-    if (!url) continue
-    if (!/\.(jpe?g|png|webp)/i.test(page.title) && !/\.(jpe?g|png|webp)/i.test(url)) {
+    const absFull = toAbsoluteMediaUrl(info?.url || info?.thumburl)
+    const absThumb = toAbsoluteMediaUrl(info?.thumburl) || absFull
+    if (!absFull && !absThumb) continue
+    if (
+      !/\.(jpe?g|png|webp)/i.test(page.title) &&
+      !/\.(jpe?g|png|webp)/i.test(absFull || absThumb || '')
+    ) {
       continue
     }
     const title = page.title.replace(/^File:/, '').replace(/\.[^.]+$/, '')
@@ -979,8 +1016,8 @@ async function searchCommonsScene(
         scientificName: `by ${artist}`,
         photo: {
           id,
-          url: info?.url || url,
-          mediumUrl: url,
+          url: absFull || absThumb!,
+          mediumUrl: absFull || absThumb!,
           attribution: artist,
         },
         sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,

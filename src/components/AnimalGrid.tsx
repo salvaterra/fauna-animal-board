@@ -23,7 +23,7 @@ function displayTitle(value: string, max = 48): string {
 
 export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
   useEffect(() => {
-    prefetchTopImages(results.map((result) => result.photo.mediumUrl))
+    prefetchTopImages(results.map((result) => result.photo.url))
   }, [results])
 
   if (results.length === 0) return null
@@ -44,7 +44,12 @@ export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
             onClick={() => onSelect(result)}
           >
             <CachedImg
-              src={result.photo.mediumUrl}
+              src={result.photo.url}
+              fallbackSrc={
+                result.photo.mediumUrl !== result.photo.url
+                  ? result.photo.mediumUrl
+                  : null
+              }
               alt={result.name}
               index={index}
             />

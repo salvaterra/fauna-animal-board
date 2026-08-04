@@ -379,7 +379,6 @@
   color: var(--ink);
   cursor: pointer;
   text-align: center;
-  overflow: hidden;
 }
 
 .animal img {
@@ -387,6 +386,7 @@
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 12px;
+  background: color-mix(in srgb, var(--line) 35%, transparent);
 }
 
 .animal__meta {

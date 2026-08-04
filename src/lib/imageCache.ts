@@ -1,60 +1,36 @@
 /** How many images to prefetch + load eagerly (above the fold). */
 export const EAGER_IMAGE_COUNT = 10
 
-const CACHE_NAME = 'fauna-images-v1'
 const warmed = new Set<string>()
 const inflight = new Map<string, Promise<void>>()
 
-function canUseCacheStorage(): boolean {
-  return typeof caches !== 'undefined'
-}
-
-/** Warm the browser (and Cache Storage when CORS allows) for a single URL. */
+/**
+ * Warm the browser HTTP cache via Image() only.
+ * Avoid fetch()+Cache Storage for cross-origin hosts — failed/rate-limited
+ * responses were poisoning loads so grid thumbs broke while full URLs worked.
+ */
 export function prefetchImage(url: string): Promise<void> {
   if (!url || warmed.has(url)) return Promise.resolve()
+  if (typeof Image === 'undefined') return Promise.resolve()
 
   const existing = inflight.get(url)
   if (existing) return existing
 
-  const task = (async () => {
-    try {
-      if (canUseCacheStorage()) {
-        const cache = await caches.open(CACHE_NAME)
-        const hit = await cache.match(url)
-        if (hit) {
-          warmed.add(url)
-          return
-        }
-        try {
-          const response = await fetch(url, {
-            mode: 'cors',
-            credentials: 'omit',
-            cache: 'force-cache',
-          })
-          if (response.ok) {
-            await cache.put(url, response.clone())
-            warmed.add(url)
-            return
-          }
-        } catch {
-          // Cross-origin hosts may block Cache Storage; fall back to Image().
-        }
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        const img = new Image()
-        img.decoding = 'async'
-        img.onload = () => resolve()
-        img.onerror = () => reject(new Error(`Failed to prefetch ${url}`))
-        img.src = url
-      })
+  const task = new Promise<void>((resolve) => {
+    const img = new Image()
+    img.decoding = 'async'
+    img.referrerPolicy = 'no-referrer'
+    img.onload = () => {
       warmed.add(url)
-    } catch {
-      // Prefetch is best-effort; lazy <img> will still load on demand.
-    } finally {
       inflight.delete(url)
+      resolve()
     }
-  })()
+    img.onerror = () => {
+      inflight.delete(url)
+      resolve()
+    }
+    img.src = url
+  })
 
   inflight.set(url, task)
   return task

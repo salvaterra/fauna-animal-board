@@ -67,7 +67,14 @@ export function AnimalDetailModal({
       >
         <div className="modal__top">
           {photo ? (
-            <CachedImg src={photo.url} alt={title ?? 'Animal'} index={0} />
+            <CachedImg
+              src={photo.url}
+              fallbackSrc={
+                photo.mediumUrl !== photo.url ? photo.mediumUrl : null
+              }
+              alt={title ?? 'Animal'}
+              index={0}
+            />
           ) : (
             <div className="skeleton" style={{ height: '100%', aspectRatio: 'auto' }} />
           )}
@@ -110,7 +117,14 @@ export function AnimalDetailModal({
                       onClick={() => setActivePhoto(index)}
                       aria-label={`Photo ${index + 1}`}
                     >
-                      <CachedImg src={item.mediumUrl} alt="" index={index} />
+                      <CachedImg
+                        src={item.url}
+                        fallbackSrc={
+                          item.mediumUrl !== item.url ? item.mediumUrl : null
+                        }
+                        alt=""
+                        index={index}
+                      />
                     </button>
                   ))}
                 </div>
