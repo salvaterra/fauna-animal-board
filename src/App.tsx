@@ -84,6 +84,16 @@ export default function App() {
     }
   }
 
+  function scrollToResults() {
+    // Results section mounts after searched/loading flip; scroll on next paint.
+    requestAnimationFrame(() => {
+      document.getElementById('results')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    })
+  }
+
   async function runSearch(term: string, options?: { announce?: boolean }) {
     const next = term.trim()
     if (!next) return
@@ -93,17 +103,12 @@ export default function App() {
     setLoading(true)
     setError(null)
     setSearched(true)
+    scrollToResults()
 
     try {
       const nextResponse = await searchAnimals(next)
       startTransition(() => {
         setResponse(nextResponse)
-      })
-      requestAnimationFrame(() => {
-        document.getElementById('results')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        })
       })
 
       if (options?.announce !== false && voiceEnabled && voiceSupported) {
@@ -132,18 +137,17 @@ export default function App() {
     }
   }
 
-  async function onPickAnimal(animal: CuratedAnimal) {
+  function onPickAnimal(animal: CuratedAnimal) {
     setActiveAnimalId(animal.id)
     setMessage(animal.speak)
     setQuery(animal.query)
 
-    // AAC core loop: speak the word immediately on tap
-    if (voiceEnabled && voiceSupported) {
-      await speakText(animal.speak)
-    }
-
-    // Then show pictures of that animal (without repeating a long announcement)
+    // Scroll and search on press; speak afterward so stopSpeaking in runSearch
+    // does not cancel the AAC word.
     void runSearch(animal.query, { announce: false })
+    if (voiceEnabled && voiceSupported) {
+      void speakText(animal.speak)
+    }
   }
 
   function onClear() {
