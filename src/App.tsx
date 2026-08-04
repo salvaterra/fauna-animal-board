@@ -233,14 +233,6 @@ export default function App() {
           </button>
         </header>
 
-        <AacBoard
-          category={category}
-          activeId={activeAnimalId}
-          onSelect={(animal) => {
-            void onPickAnimal(animal)
-          }}
-        />
-
         <SearchPanel
           open={searchOpen}
           value={query}
@@ -261,6 +253,14 @@ export default function App() {
           onClear={onClear}
           onToggleVoice={() => setVoice(!voiceEnabled)}
           onCategoryChange={setCategory}
+        />
+
+        <AacBoard
+          category={category}
+          activeId={activeAnimalId}
+          onSelect={(animal) => {
+            void onPickAnimal(animal)
+          }}
         />
 
         {(searched || loading) && (

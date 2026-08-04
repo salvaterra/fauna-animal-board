@@ -67,66 +67,68 @@ export function SearchPanel({
         </span>
       </button>
 
-      <div id={panelId} className="search-panel__body" hidden={!open}>
-        <MessageBar
-          text={message}
-          speaking={speaking}
-          voiceEnabled={voiceEnabled}
-          onSpeak={onSpeak}
-          onClear={onClear}
-          onToggleVoice={onToggleVoice}
-        />
-
-        <div
-          className="aac-folders search-panel__chips"
-          role="tablist"
-          aria-label="Animal groups"
-        >
-          {CATEGORIES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={category === item.id}
-              className={`aac-folder${category === item.id ? ' is-active' : ''}`}
-              onClick={() => onCategoryChange(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <form
-          className="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            onSubmit()
-          }}
-        >
-          <input
-            className="search__field"
-            type="search"
-            name="q"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder="Type an animal name…"
-            aria-label="Search animals"
-            autoComplete="off"
+      {open ? (
+        <div id={panelId} className="search-panel__body">
+          <MessageBar
+            text={message}
+            speaking={speaking}
+            voiceEnabled={voiceEnabled}
+            onSpeak={onSpeak}
+            onClear={onClear}
+            onToggleVoice={onToggleVoice}
           />
-          <button
-            className="search__submit"
-            type="submit"
-            disabled={loading || !value.trim()}
-          >
-            {loading ? 'Searching…' : 'Search'}
-          </button>
-        </form>
 
-        <p className="search-panel__hint">
-          Picture cards work anytime. Open this panel to filter groups, read the
-          message, or type a name.
-        </p>
-      </div>
+          <div
+            className="aac-folders search-panel__chips"
+            role="tablist"
+            aria-label="Animal groups"
+          >
+            {CATEGORIES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={category === item.id}
+                className={`aac-folder${category === item.id ? ' is-active' : ''}`}
+                onClick={() => onCategoryChange(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <form
+            className="search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSubmit()
+            }}
+          >
+            <input
+              className="search__field"
+              type="search"
+              name="q"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder="Type an animal name…"
+              aria-label="Search animals"
+              autoComplete="off"
+            />
+            <button
+              className="search__submit"
+              type="submit"
+              disabled={loading || !value.trim()}
+            >
+              {loading ? 'Searching…' : 'Search'}
+            </button>
+          </form>
+
+          <p className="search-panel__hint">
+            Picture cards work anytime. Open this panel to filter groups, read
+            the message, or type a name.
+          </p>
+        </div>
+      ) : null}
     </section>
   )
 }
