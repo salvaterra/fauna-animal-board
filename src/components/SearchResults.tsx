@@ -30,16 +30,16 @@ export function SearchResults({
 
   const total = response.species.length + response.photos.length
   const topName = response.species[0]?.name
-  const title = loading
-    ? 'Loading pictures…'
+  const label = loading
+    ? 'Loading pictures'
     : total
       ? `Pictures of ${topName || response.query}`
       : searched
         ? 'No pictures found'
-        : 'Looking up pictures…'
+        : 'Looking up pictures'
 
   return (
-    <main className="results" id="results">
+    <main className="results" id="results" aria-label={label}>
       <button
         type="button"
         className="results-back"
@@ -50,11 +50,6 @@ export function SearchResults({
         </span>
         Back to board
       </button>
-
-      <div className="results__header">
-        <h2>{title}</h2>
-        {!loading && total > 0 && <p>Tap a picture to look closer</p>}
-      </div>
 
       <div className="results__body" ref={bodyRef}>
         {error && <p className="status status--error">{error}</p>}
