@@ -1,6 +1,7 @@
 .app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--board);
@@ -17,18 +18,36 @@
   flex-direction: column;
   gap: 0.75rem;
   flex: 1;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 0;
+  height: 100%;
   box-sizing: border-box;
 }
 
-/* On first paint (no results), lock to the viewport and let cards fill it. */
+/*
+ * Initial load (no results): CSS grid with 1fr board row so cards fill
+ * all remaining viewport space. Nested flex alone was leaving a bottom gap.
+ */
 .app-shell:not(.has-results) {
-  height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  /* Fill the visible viewport even when parent % height fails (mobile Safari). */
+  height: 100svh;
   height: 100dvh;
-  max-height: 100vh;
+  max-height: 100svh;
   max-height: 100dvh;
   overflow: hidden;
+}
+
+.app-shell:not(.has-results) .aac-top,
+.app-shell:not(.has-results) .search-panel {
+  min-height: 0;
+}
+
+.app-shell.has-results {
+  height: auto;
+  min-height: 100%;
+  max-height: none;
+  overflow: visible;
 }
 
 /* —— Top bar —— */
@@ -240,9 +259,11 @@
 .aac-board {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  gap: 0.85rem;
+  height: 100%;
+  gap: 0;
+  overflow: hidden;
 }
 
 .aac-folders {
@@ -274,12 +295,15 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.65rem;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
+  height: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
   padding-right: 0.25rem;
   scrollbar-width: thin;
   align-content: start;
+  -webkit-overflow-scrolling: touch;
 }
 
 .aac-btn {
