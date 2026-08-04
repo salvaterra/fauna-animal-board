@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { canSpeak, speak, stopSpeaking } from '../lib/tts'
+import { canSpeak, speak, stopSpeaking, warmVoices } from '../lib/tts'
 
 const VOICE_KEY = 'fauna-voice-enabled'
 
@@ -15,7 +15,18 @@ export function useVoice() {
   const [voiceSupported] = useState(() => canSpeak())
   const [speaking, setSpeaking] = useState(false)
 
-  useEffect(() => () => stopSpeaking(), [])
+  useEffect(() => {
+    warmVoices()
+    const onFirstGesture = () => warmVoices()
+    window.addEventListener('pointerdown', onFirstGesture, {
+      once: true,
+      passive: true,
+    })
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture)
+      stopSpeaking()
+    }
+  }, [])
 
   function setVoice(next: boolean) {
     setVoiceEnabled(next)

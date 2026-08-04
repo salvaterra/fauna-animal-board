@@ -46,10 +46,13 @@ export default function App() {
     setActiveAnimalId(animal.id)
     setMessage(animal.speak)
     search.setQuery(animal.query)
-    void search.runSearch(animal.query, { announce: false })
+
+    // Speak on the tap gesture first (iOS). Skip runSearch's silence so it
+    // does not cancel the utterance we just queued.
     if (voice.voiceEnabled && voice.voiceSupported) {
       void voice.speakText(animal.speak)
     }
+    void search.runSearch(animal.query, { announce: false, silence: false })
   }
 
   function onClear() {

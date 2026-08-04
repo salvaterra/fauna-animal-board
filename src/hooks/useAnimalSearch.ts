@@ -34,12 +34,14 @@ export function useAnimalSearch({
 
   async function runSearch(
     term: string,
-    options?: { announce?: boolean },
+    options?: { announce?: boolean; silence?: boolean },
   ) {
     const next = term.trim()
     if (!next) return
 
-    silence()
+    if (options?.silence !== false) {
+      silence()
+    }
     setError(null)
     setSearched(true)
 

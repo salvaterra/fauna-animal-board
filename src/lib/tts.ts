@@ -23,12 +23,21 @@ function ensureVoices(): Promise<void> {
         resolve()
       }
       window.speechSynthesis.addEventListener('voiceschanged', onVoices)
+      // Kick Safari into loading the voice list.
+      window.speechSynthesis.getVoices()
       // Safari sometimes never fires voiceschanged.
       window.setTimeout(resolve, 500)
     })
   }
 
   return voicesReady
+}
+
+/** Start loading voices early so the first tap can speak immediately. */
+export function warmVoices(): void {
+  if (!canSpeak()) return
+  window.speechSynthesis.getVoices()
+  void ensureVoices()
 }
 
 function pickVoice(lang: string): SpeechSynthesisVoice | null {
@@ -61,6 +70,10 @@ export function stopSpeaking(): void {
   window.speechSynthesis.cancel()
 }
 
+/**
+ * Speak text. Must stay synchronous enough for iOS Safari's user-gesture
+ * requirement — do not await voice loading before speak().
+ */
 export async function speak(
   text: string,
   options: SpeakOptions = {},
@@ -68,8 +81,15 @@ export async function speak(
   const trimmed = text.trim()
   if (!trimmed || !canSpeak()) return
 
-  await ensureVoices()
+  // Warm in parallel; never block the first utterance on this.
+  void ensureVoices()
+
   stopSpeaking()
+
+  // Safari often drops an utterance spoken in the same turn as cancel().
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => resolve())
+  })
 
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(trimmed)
@@ -82,7 +102,13 @@ export async function speak(
 
     utterance.onend = () => resolve()
     utterance.onerror = () => resolve()
+
     window.speechSynthesis.speak(utterance)
+
+    // Safari can start in a paused state after cancel()/backgrounding.
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume()
+    }
   })
 }
 
