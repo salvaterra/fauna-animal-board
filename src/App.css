@@ -255,15 +255,11 @@
   cursor: wait;
 }
 
-/* —— Picture board fills remaining screen —— */
+/* —— Picture board —— */
 .aac-board {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
-  min-height: 0;
-  height: 100%;
   gap: 0;
-  overflow: hidden;
 }
 
 .aac-folders {
@@ -295,15 +291,26 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.65rem;
+  align-content: start;
+  padding-right: 0.25rem;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Initial load: board fills remaining viewport; grid scrolls inside. */
+.app-shell:not(.has-results) .aac-board {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.app-shell:not(.has-results) .aac-grid {
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  padding-right: 0.25rem;
-  scrollbar-width: thin;
-  align-content: start;
-  -webkit-overflow-scrolling: touch;
 }
 
 .aac-btn {
