@@ -2,26 +2,32 @@ import { startTransition, useEffect, useState } from 'react'
 import {
   SUGGESTED_ANIMALS,
   getAnimalDetail,
+  getPhotoDetail,
   searchAnimals,
 } from './api/animals'
 import { AnimalDetailModal } from './components/AnimalDetail'
 import { AnimalGrid } from './components/AnimalGrid'
 import { SearchBar } from './components/SearchBar'
-import type { Animal, AnimalDetail } from './types'
+import type { AnimalDetail, PhotoDetail, SearchResult } from './types'
 import './App.css'
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1474511320723-9a95fa167537?auto=format&fit=crop&w=2000&q=80'
 
+type Selection =
+  | { kind: 'species'; id: number }
+  | { kind: 'photo'; id: string; fallback: SearchResult & { kind: 'photo' } }
+
 export default function App() {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Animal[]>([])
+  const [results, setResults] = useState<SearchResult[]>([])
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selection, setSelection] = useState<Selection | null>(null)
   const [detail, setDetail] = useState<AnimalDetail | null>(null)
+  const [photoDetail, setPhotoDetail] = useState<PhotoDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
 
@@ -34,9 +40,9 @@ export default function App() {
     setSearched(true)
 
     try {
-      const animals = await searchAnimals(next)
+      const nextResults = await searchAnimals(next)
       startTransition(() => {
-        setResults(animals)
+        setResults(nextResults)
       })
       requestAnimationFrame(() => {
         document.getElementById('results')?.scrollIntoView({
@@ -53,21 +59,46 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (selectedId == null) return
+    if (!selection) return
 
     let cancelled = false
     setDetailLoading(true)
     setDetailError(null)
     setDetail(null)
+    setPhotoDetail(null)
 
-    getAnimalDetail(selectedId)
-      .then((data) => {
-        if (!cancelled) setDetail(data)
-      })
+    const load =
+      selection.kind === 'species'
+        ? getAnimalDetail(selection.id).then((data) => {
+            if (!cancelled) setDetail(data)
+          })
+        : selection.id.startsWith('wiki-')
+          ? Promise.resolve().then(() => {
+              if (!cancelled) {
+                setPhotoDetail({
+                  ...selection.fallback,
+                  description: null,
+                })
+              }
+            })
+          : getPhotoDetail(selection.id)
+              .then((data) => {
+                if (!cancelled) setPhotoDetail(data)
+              })
+              .catch(() => {
+                if (!cancelled) {
+                  setPhotoDetail({
+                    ...selection.fallback,
+                    description: null,
+                  })
+                }
+              })
+
+    load
       .catch((err) => {
         if (!cancelled) {
           setDetailError(
-            err instanceof Error ? err.message : 'Unable to load animal.',
+            err instanceof Error ? err.message : 'Unable to load result.',
           )
         }
       })
@@ -78,7 +109,10 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [selectedId])
+  }, [selection])
+
+  const photoCount = results.filter((item) => item.kind === 'photo').length
+  const speciesCount = results.filter((item) => item.kind === 'species').length
 
   return (
     <div className="app">
@@ -98,8 +132,8 @@ export default function App() {
           </h1>
           <p className="hero__headline">Find any animal. See it clearly.</p>
           <p className="hero__lede">
-            Search the living world and browse real photographs from naturalists
-            everywhere.
+            Search names or scenes — try “lion running” — and browse real
+            photographs from the wild.
           </p>
 
           <SearchBar
@@ -124,7 +158,7 @@ export default function App() {
             ))}
           </div>
 
-          <p className="credit">Photos via iNaturalist · Hero: Unsplash</p>
+          <p className="credit">Photos via Openverse & iNaturalist · Hero: Unsplash</p>
         </div>
       </header>
 
@@ -139,7 +173,11 @@ export default function App() {
                   : 'No animals found'}
             </h2>
             {!loading && results.length > 0 && (
-              <p>{results.length} with photographs</p>
+              <p>
+                {photoCount > 0 && speciesCount > 0
+                  ? `${photoCount} photos · ${speciesCount} species`
+                  : `${results.length} with photographs`}
+              </p>
             )}
           </div>
 
@@ -155,28 +193,36 @@ export default function App() {
 
           {!loading && !error && results.length === 0 && searched && (
             <p className="status">
-              Try a common name or scientific name — like “red panda” or
-              “Panthera”.
+              Try a name or a scene — like “red panda”, “lion running”, or
+              “eagle flying”.
             </p>
           )}
 
           {!loading && results.length > 0 && (
             <AnimalGrid
-              animals={results}
-              onSelect={(animal) => setSelectedId(animal.id)}
+              results={results}
+              onSelect={(result) => {
+                if (result.kind === 'species') {
+                  setSelection({ kind: 'species', id: result.id })
+                } else {
+                  setSelection({ kind: 'photo', id: result.id, fallback: result })
+                }
+              }}
             />
           )}
         </main>
       )}
 
-      {selectedId != null && (
+      {selection != null && (
         <AnimalDetailModal
           detail={detail}
+          photoDetail={photoDetail}
           loading={detailLoading}
           error={detailError}
           onClose={() => {
-            setSelectedId(null)
+            setSelection(null)
             setDetail(null)
+            setPhotoDetail(null)
             setDetailError(null)
           }}
         />

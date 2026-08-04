@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { AnimalDetail as AnimalDetailType } from '../types'
+import type { AnimalDetail as AnimalDetailType, PhotoDetail } from '../types'
 
 type AnimalDetailProps = {
   detail: AnimalDetailType | null
+  photoDetail: PhotoDetail | null
   loading: boolean
   error: string | null
   onClose: () => void
@@ -10,15 +11,17 @@ type AnimalDetailProps = {
 
 export function AnimalDetailModal({
   detail,
+  photoDetail,
   loading,
   error,
   onClose,
 }: AnimalDetailProps) {
   const [activePhoto, setActivePhoto] = useState(0)
+  const isPhoto = photoDetail != null && detail == null
 
   useEffect(() => {
     setActivePhoto(0)
-  }, [detail?.id])
+  }, [detail?.id, photoDetail?.id])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -33,7 +36,14 @@ export function AnimalDetailModal({
     }
   }, [onClose])
 
-  const photo = detail?.photos[activePhoto]
+  const photo = isPhoto
+    ? photoDetail.photo
+    : detail?.photos[activePhoto]
+
+  const title = isPhoto ? photoDetail.name : detail?.name
+  const subtitle = isPhoto
+    ? photoDetail.scientificName
+    : detail?.scientificName
 
   return (
     <div
@@ -50,7 +60,7 @@ export function AnimalDetailModal({
       >
         <div className="modal__top">
           {photo ? (
-            <img src={photo.url} alt={detail?.name ?? 'Animal'} />
+            <img src={photo.url} alt={title ?? 'Animal'} />
           ) : (
             <div className="skeleton" style={{ height: '100%', aspectRatio: 'auto' }} />
           )}
@@ -68,15 +78,19 @@ export function AnimalDetailModal({
           {loading && <p className="status">Loading photographs…</p>}
           {error && <p className="status status--error">{error}</p>}
 
-          {detail && !loading && (
+          {!loading && (detail || photoDetail) && (
             <>
-              <h2 id="animal-detail-title">{detail.name}</h2>
-              <p className="modal__scientific">{detail.scientificName}</p>
-              {detail.wikipediaSummary && (
+              <h2 id="animal-detail-title">{title}</h2>
+              {subtitle && <p className="modal__scientific">{subtitle}</p>}
+
+              {detail?.wikipediaSummary && (
                 <p className="modal__summary">{detail.wikipediaSummary}</p>
               )}
+              {photoDetail?.description && (
+                <p className="modal__summary">{photoDetail.description}</p>
+              )}
 
-              {detail.photos.length > 1 && (
+              {detail && detail.photos.length > 1 && (
                 <div className="thumbs" aria-label="More photographs">
                   {detail.photos.map((item, index) => (
                     <button
@@ -94,12 +108,20 @@ export function AnimalDetailModal({
 
               <div className="modal__footer">
                 <span>
-                  {photo?.attribution}
-                  {detail.observationsCount
-                    ? ` · ${detail.observationsCount.toLocaleString()} observations`
-                    : ''}
+                  {isPhoto
+                    ? `${photoDetail.photo.attribution}${photoDetail.license ? ` · ${photoDetail.license}` : ''}`
+                    : `${photo?.attribution}${
+                        detail?.observationsCount
+                          ? ` · ${detail.observationsCount.toLocaleString()} observations`
+                          : ''
+                      }`}
                 </span>
-                {detail.wikipediaUrl && (
+                {isPhoto && photoDetail.sourceUrl && (
+                  <a href={photoDetail.sourceUrl} target="_blank" rel="noreferrer">
+                    View source
+                  </a>
+                )}
+                {!isPhoto && detail?.wikipediaUrl && (
                   <a href={detail.wikipediaUrl} target="_blank" rel="noreferrer">
                     Read on Wikipedia
                   </a>

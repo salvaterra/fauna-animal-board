@@ -1,29 +1,33 @@
-import type { Animal } from '../types'
+import type { SearchResult } from '../types'
 
 type AnimalGridProps = {
-  animals: Animal[]
-  onSelect: (animal: Animal) => void
+  results: SearchResult[]
+  onSelect: (result: SearchResult) => void
 }
 
-export function AnimalGrid({ animals, onSelect }: AnimalGridProps) {
+export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
   return (
     <div className="grid" role="list">
-      {animals.map((animal) => (
+      {results.map((result) => (
         <button
-          key={animal.id}
+          key={`${result.kind}-${result.id}`}
           type="button"
           className="animal"
           role="listitem"
-          onClick={() => onSelect(animal)}
+          onClick={() => onSelect(result)}
         >
           <img
-            src={animal.photo!.mediumUrl}
-            alt={animal.name}
+            src={result.photo.mediumUrl}
+            alt={result.name}
             loading="lazy"
           />
           <div className="animal__meta">
-            <h3>{animal.name}</h3>
-            <p>{animal.scientificName}</p>
+            <h3>{result.name}</h3>
+            <p>
+              {result.kind === 'species'
+                ? result.scientificName
+                : result.scientificName}
+            </p>
           </div>
         </button>
       ))}
