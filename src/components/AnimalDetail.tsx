@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AnimalDetail as AnimalDetailType, PhotoDetail } from '../types'
+import { prefetchTopImages } from '../lib/imageCache'
+import { CachedImg } from './CachedImg'
 
 type AnimalDetailProps = {
   detail: AnimalDetailType | null
@@ -22,6 +24,11 @@ export function AnimalDetailModal({
   useEffect(() => {
     setActivePhoto(0)
   }, [detail?.id, photoDetail?.id])
+
+  useEffect(() => {
+    if (!detail?.photos.length) return
+    prefetchTopImages(detail.photos.map((item) => item.mediumUrl))
+  }, [detail?.photos])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -60,7 +67,7 @@ export function AnimalDetailModal({
       >
         <div className="modal__top">
           {photo ? (
-            <img src={photo.url} alt={title ?? 'Animal'} />
+            <CachedImg src={photo.url} alt={title ?? 'Animal'} index={0} />
           ) : (
             <div className="skeleton" style={{ height: '100%', aspectRatio: 'auto' }} />
           )}
@@ -103,7 +110,7 @@ export function AnimalDetailModal({
                       onClick={() => setActivePhoto(index)}
                       aria-label={`Photo ${index + 1}`}
                     >
-                      <img src={item.mediumUrl} alt="" />
+                      <CachedImg src={item.mediumUrl} alt="" index={index} />
                     </button>
                   ))}
                 </div>

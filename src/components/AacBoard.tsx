@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   CATEGORIES,
   CURATED_ANIMALS,
   type AnimalCategory,
   type CuratedAnimal,
 } from '../data/curatedAnimals'
+import { prefetchTopImages } from '../lib/imageCache'
+import { CachedImg } from './CachedImg'
 
 type AacBoardProps = {
   category: AnimalCategory
@@ -24,6 +26,10 @@ export function AacBoard({
     return CURATED_ANIMALS.filter((animal) => animal.category === category)
   }, [category])
 
+  useEffect(() => {
+    prefetchTopImages(animals.map((animal) => animal.image))
+  }, [animals])
+
   return (
     <section className="aac-board" aria-label="Animal picture board">
       <div className="aac-folders" role="tablist" aria-label="Animal groups">
@@ -42,7 +48,7 @@ export function AacBoard({
       </div>
 
       <div className="aac-grid" role="list">
-        {animals.map((animal) => {
+        {animals.map((animal, index) => {
           const isActive = activeId === animal.id
           return (
             <button
@@ -53,7 +59,7 @@ export function AacBoard({
               onClick={() => onSelect(animal)}
             >
               <span className="aac-btn__image">
-                <img src={animal.image} alt="" loading="lazy" />
+                <CachedImg src={animal.image} alt="" index={index} />
               </span>
               <span className="aac-btn__label">{animal.label}</span>
             </button>

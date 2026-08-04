@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
 import type { SearchResult } from '../types'
+import { prefetchTopImages } from '../lib/imageCache'
+import { CachedImg } from './CachedImg'
 
 type AnimalGridProps = {
   results: SearchResult[]
@@ -19,11 +22,15 @@ function displayTitle(value: string, max = 48): string {
 }
 
 export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
+  useEffect(() => {
+    prefetchTopImages(results.map((result) => result.photo.mediumUrl))
+  }, [results])
+
   if (results.length === 0) return null
 
   return (
     <div className="grid" role="list">
-      {results.map((result) => {
+      {results.map((result, index) => {
         const title = displayTitle(result.name)
         const subtitle = displayTitle(result.scientificName, 42)
 
@@ -36,10 +43,10 @@ export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
             title={result.name}
             onClick={() => onSelect(result)}
           >
-            <img
+            <CachedImg
               src={result.photo.mediumUrl}
               alt={result.name}
-              loading="lazy"
+              index={index}
             />
             <div className="animal__meta">
               <h3>{title}</h3>

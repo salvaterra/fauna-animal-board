@@ -6,12 +6,14 @@ import { AnimalGrid } from './components/AnimalGrid'
 import { MessageBar } from './components/MessageBar'
 import { SearchBar } from './components/SearchBar'
 import type { CuratedAnimal, AnimalCategory } from './data/curatedAnimals'
+import { CURATED_ANIMALS } from './data/curatedAnimals'
 import {
   buildSearchAnnouncement,
   canSpeak,
   speak,
   stopSpeaking,
 } from './lib/tts'
+import { prefetchTopImages } from './lib/imageCache'
 import type {
   AnimalDetail,
   PhotoDetail,
@@ -22,6 +24,9 @@ import type {
 import './App.css'
 
 const VOICE_KEY = 'fauna-voice-enabled'
+
+// Warm the first curated symbols as early as possible.
+prefetchTopImages(CURATED_ANIMALS.map((animal) => animal.image))
 
 const EMPTY: SearchResponse = {
   mode: 'species',
