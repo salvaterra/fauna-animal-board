@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { AnimalGrid } from './AnimalGrid'
 import type { SearchResponse, SearchResult } from '../types'
 
@@ -18,6 +19,15 @@ export function SearchResults({
   onBack,
   onSelect,
 }: SearchResultsProps) {
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  // New search → jump back to the top of results immediately.
+  useEffect(() => {
+    if (!loading) return
+    const body = bodyRef.current
+    if (body) body.scrollTop = 0
+  }, [loading, response.query])
+
   const total = response.species.length + response.photos.length
   const topName = response.species[0]?.name
   const title = loading
@@ -43,7 +53,7 @@ export function SearchResults({
         {!loading && total > 0 && <p>Tap a picture to look closer</p>}
       </div>
 
-      <div className="results__body">
+      <div className="results__body" ref={bodyRef}>
         {error && <p className="status status--error">{error}</p>}
 
         {loading && (
