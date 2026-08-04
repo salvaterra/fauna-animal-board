@@ -79,6 +79,145 @@ const ANIMAL_DESCRIPTION =
 const NON_ANIMAL_DESCRIPTION =
   /\b(video game|film|album|song|company|university|voivodeship|constituency|language|journal|newspaper|ship|aircraft|tank|surname|given name|commune|city|town|village|fictional character|asteroid)\b/i
 
+/** Extinct / prehistoric taxa whose Wikipedia pages are dominated by fossils. */
+const PREHISTORIC_ENTITY =
+  /\b(dinosaur|dinosaurs|theropod|sauropod|ceratops|ornithisch|stegosaur|ankylosaur|hadrosaur|pterosaur|mosasaur|plesiosaur|ichthyosaur|extinct genus|extinct species|fossil taxa|prehistoric)\b/i
+
+/** Filenames/captions that depict bones, mounts, or specimens — not living animals. */
+const FOSSIL_MEDIA =
+  /\b(skeleton|skeletal|skull|fossil|holotype|paratype|type specimen|bone|bones|cast|mount|mounted|vertebra|specimen|mandible|maxilla|jaw|tooth|teeth|dental|femur|tibia|pelvis|excavation|quarry|osteolog|dermal|skin impression|patholog|arm of|pelvis)\b/i
+
+/** Filenames/captions that depict life restorations / living reconstructions. */
+const LIFE_MEDIA =
+  /\b(life[_\s-]?reconstr|life[_\s-]?restor|life reconstruction|life restoration|_td\.|\/td\.png|in life|flesh|feathered|living animal|artist(?:'|’)s impression)\b/i
+
+function isPrehistoricText(...parts: Array<string | null | undefined>): boolean {
+  return PREHISTORIC_ENTITY.test(parts.filter(Boolean).join(' '))
+}
+
+function photoText(photo: PhotoResult): string {
+  return `${photo.name} ${photo.photo.caption ?? ''} ${photo.sourceUrl}`
+}
+
+/** Higher = better life depiction; strongly negative = bones/fossils. */
+function scoreLifeDepiction(text: string): number {
+  const hay = text.replace(/[_-]+/g, ' ')
+  const fossil = FOSSIL_MEDIA.test(hay)
+  const life = LIFE_MEDIA.test(hay)
+  if (life && !fossil) return 100
+  if (life && fossil) return -40 // e.g. "skull reconstruction"
+  if (fossil) return -100
+  // Profile / illustration PNGs without fossil keywords are often life art.
+  if (/\b(profile|illustration|reconstruction|restoration|render)\b/i.test(hay)) {
+    return 60
+  }
+  return 0
+}
+
+function rankPrehistoricPhotos(photos: PhotoResult[]): PhotoResult[] {
+  return [...photos]
+    .map((photo) => ({ photo, score: scoreLifeDepiction(photoText(photo)) }))
+    .filter((row) => row.score >= 0)
+    .sort((a, b) => b.score - a.score)
+    .map((row) => row.photo)
+}
+
+/**
+ * Commons search biased toward life restorations for dinosaurs / prehistoric taxa.
+ * Wikipedia article galleries are mostly skeletons and holotypes.
+ */
+async function commonsLifePhotos(
+  name: string,
+  scientificName: string | null,
+  entityId: string,
+): Promise<PhotoResult[]> {
+  const subject =
+    (scientificName && !/\b(genus|species|extinct|dinosaur)/i.test(scientificName)
+      ? scientificName.split(/\s+/)[0]
+      : null) ||
+    name.replace(/^T\.?\s*rex$/i, 'Tyrannosaurus').split(/\s+/)[0]
+
+  if (!subject || subject.length < 3) return []
+
+  const search = `${subject} (life reconstruction OR life restoration OR "TD.png" OR restoration OR profile)`
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: search,
+    gsrnamespace: '6',
+    gsrlimit: '24',
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata',
+    iiurlwidth: '900',
+    format: 'json',
+    origin: '*',
+  })
+
+  try {
+    const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`)
+    if (!res.ok) return []
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            pageid: number
+            title: string
+            imageinfo?: Array<{
+              url?: string
+              thumburl?: string
+              extmetadata?: Record<string, { value?: string }>
+            }>
+          }
+        >
+      }
+    }
+
+    const subjectNorm = normalize(subject)
+    const photos: PhotoResult[] = []
+    for (const page of Object.values(data.query?.pages ?? {})) {
+      const info = page.imageinfo?.[0]
+      const url = info?.thumburl || info?.url
+      if (!url) continue
+      if (!/\.(jpe?g|png|webp)/i.test(page.title) && !/\.(jpe?g|png|webp)/i.test(url)) {
+        continue
+      }
+      const title = page.title.replace(/^File:/, '').replace(/\.[^.]+$/, '')
+      if (!normalize(title).includes(subjectNorm)) continue
+      if (scoreLifeDepiction(title) < 0) continue
+
+      const artist =
+        info?.extmetadata?.Artist?.value?.replace(/<[^>]+>/g, '') ||
+        'Wikimedia Commons'
+      const license =
+        info?.extmetadata?.LicenseShortName?.value ||
+        info?.extmetadata?.License?.value ||
+        'Wikimedia'
+      const id = `commons-life-${page.pageid}`
+      photos.push({
+        kind: 'photo',
+        id,
+        name: title,
+        scientificName: `by ${artist}`,
+        photo: {
+          id,
+          url: info?.url || url,
+          mediumUrl: url,
+          attribution: artist,
+        },
+        sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
+        license,
+        creator: artist,
+        entityId,
+      })
+    }
+
+    return rankPrehistoricPhotos(photos)
+  } catch {
+    return []
+  }
+}
+
 type INatPhoto = {
   id?: number
   attribution?: string
@@ -394,6 +533,7 @@ async function wikiSummary(title: string): Promise<{
 async function wikiMediaPhotos(
   title: string,
   entityId: string,
+  options: { preferLife?: boolean } = {},
 ): Promise<PhotoResult[]> {
   try {
     const data = await fetchJson<{ items?: WikiMediaItem[] }>(
@@ -427,6 +567,11 @@ async function wikiMediaPhotos(
         caption ||
         (item.title || 'Photograph').replace(/^File:/, '').replace(/\.[^.]+$/, '')
 
+      if (options.preferLife) {
+        const score = scoreLifeDepiction(`${name} ${caption ?? ''} ${file}`)
+        if (score < 0) continue
+      }
+
       const id = `wiki-media-${entityId}-${index}`
       photos.push({
         kind: 'photo',
@@ -448,7 +593,7 @@ async function wikiMediaPhotos(
         entityId,
       })
     }
-    return photos
+    return options.preferLife ? rankPrehistoricPhotos(photos) : photos
   } catch {
     return []
   }
@@ -543,15 +688,46 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
       ? inatByScientific.get(normalize(hit.scientificName))
       : undefined
 
-    const thumb =
+    const prehistoric = isPrehistoricText(
+      hit.label,
+      hit.description,
+      hit.scientificName,
+      summary?.description,
+      summary?.extract,
+    )
+
+    let thumb =
       summary?.thumbnail ||
       (linkedInat?.default_photo
         ? toINatPhoto(linkedInat.default_photo, linkedInat.id)?.mediumUrl
         : null)
 
+    // Wikipedia lead images for dinosaurs are usually skeletons — prefer life art.
+    if (prehistoric) {
+      const life = await commonsLifePhotos(
+        hit.label,
+        hit.scientificName,
+        `wd:${hit.id}`,
+      )
+      if (life[0]) {
+        thumb = life[0].photo.mediumUrl
+      } else if (hit.wikipediaTitle) {
+        const media = await wikiMediaPhotos(hit.wikipediaTitle, `wd:${hit.id}`, {
+          preferLife: true,
+        })
+        if (media[0]) thumb = media[0].photo.mediumUrl
+      }
+      // Drop fossil lead thumbs when we still only have a skeleton URL.
+      if (thumb && scoreLifeDepiction(thumb) < 0) {
+        thumb = life[0]?.photo.mediumUrl ?? null
+      }
+    }
+
     if (!thumb) {
       if (!hit.wikipediaTitle) continue
-      const media = await wikiMediaPhotos(hit.wikipediaTitle, `wd:${hit.id}`)
+      const media = await wikiMediaPhotos(hit.wikipediaTitle, `wd:${hit.id}`, {
+        preferLife: prehistoric,
+      })
       if (!media[0]) continue
       const key = normalize(hit.label)
       if (seenNames.has(key)) continue
@@ -565,7 +741,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
         description: summary?.extract ?? hit.description,
         photo: media[0].photo,
         wikipediaTitle: hit.wikipediaTitle,
-        inatId: linkedInat?.id ?? null,
+        inatId: prehistoric ? null : (linkedInat?.id ?? null),
         wikidataId: hit.id,
         observationsCount: linkedInat?.observations_count ?? 0,
       })
@@ -590,7 +766,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
         attribution: 'Wikipedia',
       },
       wikipediaTitle: hit.wikipediaTitle || summary?.title || null,
-      inatId: linkedInat?.id ?? null,
+      inatId: prehistoric ? null : (linkedInat?.id ?? null),
       wikidataId: hit.id,
       observationsCount: linkedInat?.observations_count ?? 0,
     })
@@ -845,6 +1021,39 @@ async function searchScenePhotos(
 }
 
 async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
+  const prehistoric = isPrehistoricText(
+    entity.name,
+    entity.scientificName,
+    entity.description,
+  )
+
+  if (prehistoric) {
+    const [life, wiki] = await Promise.all([
+      commonsLifePhotos(entity.name, entity.scientificName, entity.id),
+      entity.wikipediaTitle
+        ? wikiMediaPhotos(entity.wikipediaTitle, entity.id, { preferLife: true })
+        : Promise.resolve([] as PhotoResult[]),
+    ])
+
+    const merged: PhotoResult[] = []
+    const seen = new Set<string>()
+    for (const photo of [...life, ...wiki]) {
+      const key = photo.photo.url.split('?')[0]
+      if (seen.has(key)) continue
+      seen.add(key)
+      merged.push(photo)
+    }
+
+    const ranked = rankPrehistoricPhotos(merged)
+    if (ranked.length > 0) return ranked
+
+    // Last resort: unfiltered wiki media (may include fossils) rather than empty.
+    if (entity.wikipediaTitle) {
+      return wikiMediaPhotos(entity.wikipediaTitle, entity.id)
+    }
+    return []
+  }
+
   const buckets = await Promise.all([
     entity.wikipediaTitle
       ? wikiMediaPhotos(entity.wikipediaTitle, entity.id)
@@ -1009,18 +1218,32 @@ export async function getAnimalDetail(id: string): Promise<AnimalDetail> {
     const description = entity.descriptions?.en?.value || null
     const wikipediaTitle = entity.sitelinks?.enwiki?.title || null
     const summary = wikipediaTitle ? await wikiSummary(wikipediaTitle) : null
-    const media = wikipediaTitle
-      ? await wikiMediaPhotos(wikipediaTitle, id)
-      : []
+    const prehistoric = isPrehistoricText(name, description, summary?.extract)
 
-    const photos = media.map((item) => item.photo)
-    if (summary?.thumbnail && !photos.some((p) => p.url === summary.thumbnail)) {
-      photos.unshift({
-        id: `wd-thumb-${qid}`,
-        url: summary.thumbnail,
-        mediumUrl: summary.thumbnail,
-        attribution: 'Wikipedia',
-      })
+    let photos: AnimalPhoto[] = []
+    if (prehistoric) {
+      const life = await commonsLifePhotos(name, null, id)
+      const media = wikipediaTitle
+        ? await wikiMediaPhotos(wikipediaTitle, id, { preferLife: true })
+        : []
+      const ranked = rankPrehistoricPhotos([...life, ...media])
+      photos = ranked.map((item) => item.photo)
+    } else {
+      const media = wikipediaTitle ? await wikiMediaPhotos(wikipediaTitle, id) : []
+      photos = media.map((item) => item.photo)
+      if (summary?.thumbnail && !photos.some((p) => p.url === summary.thumbnail)) {
+        photos.unshift({
+          id: `wd-thumb-${qid}`,
+          url: summary.thumbnail,
+          mediumUrl: summary.thumbnail,
+          attribution: 'Wikipedia',
+        })
+      }
+    }
+
+    if (!photos.length && wikipediaTitle) {
+      const media = await wikiMediaPhotos(wikipediaTitle, id)
+      photos = media.map((item) => item.photo)
     }
 
     if (!photos.length) throw new Error('No photographs found for this animal.')
