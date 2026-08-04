@@ -1,27 +1,26 @@
 .app {
-  flex: 1;
-  min-height: 0;
-  height: 100%;
+  /* Fixed inset fills the iOS visual viewport; nested %/svh/dvh left a bottom gap. */
+  position: fixed;
+  inset: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background: var(--board);
+  overflow: hidden;
 }
 
 .app-shell {
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding-top: max(0.75rem, env(safe-area-inset-top));
-  padding-right: max(1rem, env(safe-area-inset-right));
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  padding-left: max(1rem, env(safe-area-inset-left));
-  flex: 1;
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
+  max-height: 100%;
   box-sizing: border-box;
-  /* Fill the visible viewport even when parent % height fails (mobile Safari). */
-  height: 100svh;
-  height: 100dvh;
-  max-height: 100svh;
-  max-height: 100dvh;
 }
 
 .app-shell[hidden] {
