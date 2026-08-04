@@ -26,9 +26,11 @@ export function scrollToResults() {
   })
 }
 
-export function useScrollToResults(active: boolean) {
+export function useScrollToResults(searched: boolean, loading: boolean) {
+  // Depend on both flags so each new search re-scrolls: loading flips
+  // true at start and false when results land (searched alone stays true).
   useEffect(() => {
-    if (!active) return
+    if (!searched && !loading) return
     scrollToResults()
-  }, [active])
+  }, [searched, loading])
 }

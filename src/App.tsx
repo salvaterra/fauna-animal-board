@@ -29,7 +29,7 @@ export default function App() {
   const [category, setCategory] = useState<AnimalCategory>('all')
   const [searchOpen, setSearchOpen] = useState(false)
 
-  useScrollToResults(search.searched || search.loading)
+  useScrollToResults(search.searched, search.loading)
 
   function onPickAnimal(animal: CuratedAnimal) {
     setActiveAnimalId(animal.id)
