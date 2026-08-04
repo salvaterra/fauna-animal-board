@@ -73,7 +73,38 @@ export default function App() {
           <h1 className="aac-brand">
             Anthony’s <span>Zoo</span>
           </h1>
-          <p className="aac-help">Picture board for animals</p>
+          <button
+            type="button"
+            className="aac-search"
+            aria-label="Search tools"
+            aria-expanded={searchOpen}
+            onClick={() => setSearchOpen((open) => !open)}
+          >
+            <svg
+              className="aac-search__icon"
+              viewBox="0 0 24 24"
+              width="28"
+              height="28"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle
+                cx="10.5"
+                cy="10.5"
+                r="6.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+              />
+              <path
+                d="M15.5 15.5 L20.5 20.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </header>
 
         <SearchPanel
