@@ -395,6 +395,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.65rem;
   width: 100%;
   min-height: 4.25rem;
   padding: 0.85rem 1.25rem;
@@ -407,6 +408,12 @@
   letter-spacing: -0.02em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+.results-back__arrow {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  line-height: 1;
+  font-weight: 700;
 }
 
 .results-back:active {

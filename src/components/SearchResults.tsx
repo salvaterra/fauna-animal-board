@@ -45,7 +45,10 @@ export function SearchResults({
         className="results-back"
         onClick={onBack}
       >
-        ← Back to board
+        <span className="results-back__arrow" aria-hidden="true">
+          ←
+        </span>
+        Back to board
       </button>
 
       <div className="results__header">
