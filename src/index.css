@@ -36,6 +36,7 @@ html,
 body,
 #root {
   min-height: 100%;
+  min-height: 100dvh;
 }
 
 body {
@@ -43,6 +44,8 @@ body {
   min-width: 320px;
   background: var(--board);
   color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 img {
@@ -61,6 +64,7 @@ a {
 
 #root {
   min-height: 100%;
+  min-height: 100dvh;
 }
 
 @media (prefers-reduced-motion: reduce) {

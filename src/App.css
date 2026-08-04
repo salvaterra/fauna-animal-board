@@ -9,13 +9,17 @@
 .app-shell {
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding: 0.75rem 1rem 0.75rem;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   flex: 1;
   min-height: 100vh;
   min-height: 100dvh;
+  box-sizing: border-box;
 }
 
 /* On first paint (no results), lock to the viewport and let cards fill it. */
@@ -159,11 +163,6 @@
   text-align: left;
 }
 
-.search-panel__toggle:hover {
-  color: var(--ink);
-  border-color: var(--ink-muted);
-}
-
 .search-panel.is-open .search-panel__toggle {
   border-style: solid;
   color: var(--ink);
@@ -300,12 +299,19 @@
   transition: transform 0.12s ease, background 0.12s ease;
 }
 
-.aac-btn:hover {
-  background: var(--noun-press);
-}
-
 .aac-btn:active {
   transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aac-btn:hover {
+    background: var(--noun-press);
+  }
+
+  .search-panel__toggle:hover {
+    color: var(--ink);
+    border-color: var(--ink-muted);
+  }
 }
 
 .aac-btn.is-active {
@@ -604,21 +610,13 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 900px) {
-  .aac-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 800px) {
-  .aac-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
+/* —— Phones —— */
+@media (max-width: 599px) {
   .app-shell {
-    padding: 0.65rem 0.75rem 0.65rem;
+    padding-top: max(0.65rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
   }
 
   .aac-grid {
@@ -642,5 +640,118 @@
 
   .search__submit {
     width: 100%;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+/* —— Tablets (portrait & compact) —— */
+@media (min-width: 600px) and (max-width: 1024px) {
+  .app-shell {
+    width: 100%;
+    max-width: none;
+  }
+
+  .aac-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .aac-btn {
+    min-height: calc(var(--touch) + 1.75rem);
+  }
+
+  .aac-btn__label {
+    font-size: clamp(0.9rem, 1.8vw, 1.15rem);
+  }
+
+  .aac-folders {
+    gap: 0.55rem;
+  }
+
+  .aac-folder {
+    min-height: 3rem;
+    padding: 0.6rem 1.1rem;
+    font-size: 1.05rem;
+  }
+
+  .search-panel__toggle {
+    min-height: 3.1rem;
+    font-size: 1.05rem;
+  }
+
+  .message-bar__actions .aac-action {
+    min-height: 3.4rem;
+    padding: 0.75rem 1.25rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .modal {
+    width: min(920px, calc(100% - 2rem));
+  }
+}
+
+/* iPad / tablet portrait: keep 4 large AAC columns */
+@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
+  :root {
+    --touch: 6.75rem;
+  }
+
+  .aac-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Tablet / small-laptop landscape: more columns, still touch-friendly */
+@media (min-width: 900px) and (max-width: 1366px) and (orientation: landscape) {
+  :root {
+    --touch: 5.5rem;
+  }
+
+  .app-shell {
+    width: min(1280px, 100%);
+  }
+
+  .aac-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .aac-btn {
+    min-height: calc(var(--touch) + 1.5rem);
+    padding: 0.4rem;
+  }
+}
+
+/* Large phones in landscape */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+  .aac-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .aac-btn {
+    min-height: 0;
+    gap: 0.3rem;
+    padding: 0.3rem;
+  }
+
+  .aac-btn__label {
+    font-size: 0.85rem;
+    padding: 0.05rem 0.15rem 0.2rem;
+  }
+
+  .aac-brand {
+    font-size: 1.45rem;
+  }
+
+  .aac-help {
+    font-size: 0.9rem;
   }
 }
