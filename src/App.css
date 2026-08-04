@@ -350,6 +350,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.65rem;
   align-content: start;
+  align-items: start;
   padding-right: 0.25rem;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
@@ -370,6 +371,8 @@
   cursor: pointer;
   text-align: center;
   transition: transform 0.12s ease, background 0.12s ease;
+  /* Let the label sit fully inside the yellow card. */
+  overflow: hidden;
 }
 
 .aac-btn:active {
@@ -394,7 +397,10 @@
 
 .aac-btn__image {
   display: block;
+  flex: 1 1 auto;
+  width: 100%;
   aspect-ratio: 1;
+  min-height: 0;
   border-radius: 12px;
   overflow: hidden;
   background: #fff;
@@ -408,6 +414,8 @@
 }
 
 .aac-btn__label {
+  /* Never let the flex photo squeeze the name away. */
+  flex: 0 0 auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -415,8 +423,8 @@
   overflow: hidden;
   font-size: clamp(0.95rem, 2.2vw, 1.2rem);
   font-weight: 700;
-  line-height: 1.2;
-  padding: 0.15rem 0.25rem 0.35rem;
+  line-height: 1.35;
+  padding: 0.2rem 0.25rem 0.45rem;
   overflow-wrap: anywhere;
   word-break: break-word;
   hyphens: auto;
@@ -769,11 +777,13 @@
   }
 
   .aac-btn {
-    min-height: calc(var(--touch) + 1.75rem);
+    min-height: calc(var(--touch) + 2.25rem);
   }
 
   .aac-btn__label {
-    font-size: clamp(0.9rem, 1.8vw, 1.15rem);
+    font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+    line-height: 1.35;
+    padding: 0.25rem 0.3rem 0.5rem;
   }
 
   .aac-folders {
@@ -834,8 +844,12 @@
   }
 
   .aac-btn {
-    min-height: calc(var(--touch) + 1.5rem);
+    min-height: calc(var(--touch) + 2rem);
     padding: 0.4rem;
+  }
+
+  .aac-btn__label {
+    padding: 0.2rem 0.25rem 0.45rem;
   }
 }
 
