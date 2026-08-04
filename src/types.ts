@@ -3,16 +3,21 @@ export type AnimalPhoto = {
   url: string
   mediumUrl: string
   attribution: string
+  caption?: string | null
 }
 
 export type SpeciesResult = {
   kind: 'species'
-  id: number
+  /** Stable id: `inat:42069` or `wd:Q39579` */
+  id: string
   name: string
   scientificName: string
   rank: string
+  description: string | null
   photo: AnimalPhoto
-  wikipediaUrl: string | null
+  wikipediaTitle: string | null
+  inatId: number | null
+  wikidataId: string | null
   observationsCount: number
 }
 
@@ -25,11 +30,12 @@ export type PhotoResult = {
   sourceUrl: string
   license: string
   creator: string | null
+  /** Entity this photo belongs to, when known */
+  entityId: string | null
 }
 
 export type SearchResult = SpeciesResult | PhotoResult
 
-/** Species name lookup vs scene/action photograph lookup */
 export type SearchMode = 'species' | 'scene'
 
 export type SearchResponse = {
@@ -40,19 +46,16 @@ export type SearchResponse = {
   photos: PhotoResult[]
 }
 
-export type Animal = {
-  id: number
+export type AnimalDetail = {
+  id: string
   name: string
   scientificName: string
   rank: string
-  photo: AnimalPhoto | null
-  wikipediaUrl: string | null
-  observationsCount: number
-}
-
-export type AnimalDetail = Animal & {
-  photos: AnimalPhoto[]
+  description: string | null
   wikipediaSummary: string | null
+  wikipediaUrl: string | null
+  photos: AnimalPhoto[]
+  observationsCount: number
 }
 
 export type PhotoDetail = PhotoResult & {

@@ -29,8 +29,8 @@ const EMPTY: SearchResponse = {
 }
 
 type Selection =
-  | { kind: 'species'; id: number }
-  | { kind: 'photo'; id: string; fallback: PhotoResult }
+  | { kind: 'species'; id: string }
+  | { kind: 'photo'; photo: PhotoResult }
 
 export default function App() {
   const [query, setQuery] = useState('')
@@ -86,27 +86,9 @@ export default function App() {
         ? getAnimalDetail(selection.id).then((data) => {
             if (!cancelled) setDetail(data)
           })
-        : selection.id.startsWith('wiki-')
-          ? Promise.resolve().then(() => {
-              if (!cancelled) {
-                setPhotoDetail({
-                  ...selection.fallback,
-                  description: null,
-                })
-              }
-            })
-          : getPhotoDetail(selection.id)
-              .then((data) => {
-                if (!cancelled) setPhotoDetail(data)
-              })
-              .catch(() => {
-                if (!cancelled) {
-                  setPhotoDetail({
-                    ...selection.fallback,
-                    description: null,
-                  })
-                }
-              })
+        : getPhotoDetail(selection.photo).then((data) => {
+            if (!cancelled) setPhotoDetail(data)
+          })
 
     load
       .catch((err) => {
@@ -129,12 +111,13 @@ export default function App() {
     if (result.kind === 'species') {
       setSelection({ kind: 'species', id: result.id })
     } else {
-      setSelection({ kind: 'photo', id: result.id, fallback: result })
+      setSelection({ kind: 'photo', photo: result })
     }
   }
 
   const total = response.species.length + response.photos.length
   const isScene = response.mode === 'scene'
+  const topName = response.species[0]?.name
 
   return (
     <div className="app">
@@ -150,8 +133,8 @@ export default function App() {
           </h1>
           <p className="hero__headline">Find any animal. See it clearly.</p>
           <p className="hero__lede">
-            Search a species name, or a scene like “lion running”, and browse
-            real photographs from the wild.
+            We identify the animal first, then show photographs from that
+            animal’s pages — not random keyword matches.
           </p>
 
           <SearchBar
@@ -177,7 +160,8 @@ export default function App() {
           </div>
 
           <p className="credit">
-            Species via iNaturalist · Photos via Openverse & Wikimedia
+            Animals via Wikidata & iNaturalist · Photos from their Wikipedia /
+            iNaturalist pages
           </p>
         </div>
       </header>
@@ -195,8 +179,8 @@ export default function App() {
             {!loading && total > 0 && (
               <p>
                 {isScene
-                  ? 'Scene search · photos first'
-                  : 'Species search · exact name matches'}
+                  ? `Scene · photos of ${topName || response.speciesQuery}`
+                  : 'Matched animal entities only'}
               </p>
             )}
           </div>
@@ -213,70 +197,40 @@ export default function App() {
 
           {!loading && !error && total === 0 && searched && (
             <p className="status">
-              Try a species name like “red fox”, or a scene like “lion
-              running”.
+              No animal entity matched “{response.query || query}”. Try a
+              species, breed, or scene like “lion running”.
             </p>
           )}
 
           {!loading && total > 0 && (
             <>
-              {isScene ? (
-                <>
-                  {response.photos.length > 0 && (
-                    <section className="results__section">
-                      <div className="results__section-head">
-                        <h3>Photographs</h3>
-                        <p>{response.photos.length} matching the scene</p>
-                      </div>
-                      <AnimalGrid
-                        results={response.photos}
-                        onSelect={onSelect}
-                      />
-                    </section>
-                  )}
-                  {response.species.length > 0 && (
-                    <section className="results__section">
-                      <div className="results__section-head">
-                        <h3>Related species</h3>
-                        <p>Matches for “{response.speciesQuery}”</p>
-                      </div>
-                      <AnimalGrid
-                        results={response.species}
-                        onSelect={onSelect}
-                      />
-                    </section>
-                  )}
-                </>
-              ) : (
-                <>
-                  {response.species.length > 0 && (
-                    <section className="results__section">
-                      <div className="results__section-head">
-                        <h3>Species</h3>
-                        <p>{response.species.length} name matches</p>
-                      </div>
-                      <AnimalGrid
-                        results={response.species}
-                        onSelect={onSelect}
-                      />
-                    </section>
-                  )}
-                  {response.photos.length > 0 && (
-                    <section className="results__section">
-                      <div className="results__section-head">
-                        <h3>Photographs</h3>
-                        <p>
-                          Of{' '}
-                          {response.species[0]?.name || response.speciesQuery}
-                        </p>
-                      </div>
-                      <AnimalGrid
-                        results={response.photos}
-                        onSelect={onSelect}
-                      />
-                    </section>
-                  )}
-                </>
+              {response.species.length > 0 && (
+                <section className="results__section">
+                  <div className="results__section-head">
+                    <h3>Animals</h3>
+                    <p>{response.species.length} matched</p>
+                  </div>
+                  <AnimalGrid
+                    results={response.species}
+                    onSelect={onSelect}
+                  />
+                </section>
+              )}
+
+              {response.photos.length > 0 && (
+                <section className="results__section">
+                  <div className="results__section-head">
+                    <h3>Photographs</h3>
+                    <p>
+                      From {topName || response.speciesQuery}
+                      {isScene ? ' · ranked for your scene' : ''}
+                    </p>
+                  </div>
+                  <AnimalGrid
+                    results={response.photos}
+                    onSelect={onSelect}
+                  />
+                </section>
               )}
             </>
           )}

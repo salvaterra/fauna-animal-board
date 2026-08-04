@@ -1,5 +1,4 @@
 import type {
-  Animal,
   AnimalDetail,
   AnimalPhoto,
   PhotoDetail,
@@ -9,66 +8,13 @@ import type {
 } from '../types'
 
 const INAT = 'https://api.inaturalist.org/v1'
-const OPENVERSE = 'https://api.openverse.org/v1'
+const WIKIDATA = 'https://www.wikidata.org/w/api.php'
+const WIKI = 'https://en.wikipedia.org'
 const ANIMALIA = 1
 
-type INatPhoto = {
-  id?: number
-  attribution?: string
-  url?: string
-  medium_url?: string
-  square_url?: string
-  large_url?: string
-  original_url?: string
-}
-
-type INatTaxon = {
-  id: number
-  name: string
-  preferred_common_name?: string
-  english_common_name?: string
-  rank: string
-  wikipedia_url?: string
-  observations_count?: number
-  default_photo?: INatPhoto | null
-  taxon_photos?: Array<{ photo: INatPhoto }>
-  iconic_taxon_name?: string
-  matched_term?: string
-}
-
-type INatObservation = {
-  id: number
-  photos?: INatPhoto[]
-}
-
-type OpenverseImage = {
-  id: string
-  title?: string
-  url?: string
-  thumbnail?: string
-  creator?: string | null
-  foreign_landing_url?: string
-  license?: string
-  license_version?: string
-  attribution?: string
-  description?: string | null
-  tags?: Array<string | { name?: string }>
-}
-
-type WikiPage = {
-  pageid: number
-  title: string
-  imageinfo?: Array<{
-    url?: string
-    thumburl?: string
-    extmetadata?: Record<string, { value?: string }>
-  }>
-}
-
 /**
- * Words that signal a scene/action search ("lion running") rather than a
- * species-name search ("red fox"). Also used as stopwords when stripping a
- * phrase down to its animal subject.
+ * Scene/action words. Presence ⇒ scene mode ("lion running").
+ * Also stripped to recover the animal subject.
  */
 const ACTION_WORDS = new Set([
   'running',
@@ -122,67 +68,54 @@ const ACTION_WORDS = new Set([
   'with',
 ])
 
-const RANK_BONUS: Record<string, number> = {
-  species: 8,
-  subspecies: 4,
-  complex: 2,
-  genus: 0,
+/**
+ * Wikidata descriptions that indicate an animal entity (breed, taxon, etc.).
+ * Geographic/political senses like "Pomeranian Voivodeship" fail this check.
+ * Bare "animal" alone is too loose (matches video games); require stronger cues.
+ */
+const ANIMAL_DESCRIPTION =
+  /\b(dog breed|cat breed|breed of dog|breed of cat|breed of|species of|genus of|subspecies of|taxon|family of .+|order of .+|class of .+|species of mammal|species of bird|species of fish|species of reptile|species of amphibian|species of insect|species of|mammal species|bird species|wildlife|canine|feline|equine|livestock)\b/i
+
+const NON_ANIMAL_DESCRIPTION =
+  /\b(video game|film|album|song|company|university|voivodeship|constituency|language|journal|newspaper|ship|aircraft|tank|surname|given name|commune|city|town|village)\b/i
+
+type INatPhoto = {
+  id?: number
+  attribution?: string
+  url?: string
+  medium_url?: string
+  square_url?: string
+  large_url?: string
+  original_url?: string
 }
 
-function toPhoto(photo: INatPhoto, fallbackId: number | string = 0): AnimalPhoto | null {
-  const medium =
-    photo.medium_url ||
-    photo.url?.replace('square', 'medium') ||
-    photo.square_url ||
-    photo.url
-  const large =
-    photo.large_url ||
-    photo.original_url ||
-    photo.url?.replace('square', 'large') ||
-    medium
-
-  if (!medium && !large) return null
-
-  return {
-    id: photo.id ?? fallbackId,
-    url: large || medium!,
-    mediumUrl: medium || large!,
-    attribution: photo.attribution || 'iNaturalist',
-  }
+type INatTaxon = {
+  id: number
+  name: string
+  preferred_common_name?: string
+  english_common_name?: string
+  rank: string
+  wikipedia_url?: string
+  observations_count?: number
+  default_photo?: INatPhoto | null
+  taxon_photos?: Array<{ photo: INatPhoto }>
+  iconic_taxon_name?: string
 }
 
-function taxonName(taxon: INatTaxon): string {
-  return taxon.preferred_common_name || taxon.english_common_name || taxon.name
+type WikiSearchHit = {
+  id: string
+  label: string
+  description: string
+  wikipediaTitle: string | null
 }
 
-function toSpecies(taxon: INatTaxon): SpeciesResult | null {
-  const photo = taxon.default_photo
-    ? toPhoto(taxon.default_photo, taxon.id)
-    : null
-  if (!photo) return null
-
-  return {
-    kind: 'species',
-    id: taxon.id,
-    name: taxonName(taxon),
-    scientificName: taxon.name,
-    rank: taxon.rank,
-    photo,
-    wikipediaUrl: taxon.wikipedia_url ?? null,
-    observationsCount: taxon.observations_count ?? 0,
-  }
-}
-
-function toAnimal(taxon: INatTaxon): Animal {
-  return {
-    id: taxon.id,
-    name: taxonName(taxon),
-    scientificName: taxon.name,
-    rank: taxon.rank,
-    photo: taxon.default_photo ? toPhoto(taxon.default_photo, taxon.id) : null,
-    wikipediaUrl: taxon.wikipedia_url ?? null,
-    observationsCount: taxon.observations_count ?? 0,
-  }
+type WikiMediaItem = {
+  title?: string
+  type?: string
+  caption?: { text?: string } | string | null
+  srcset?: Array<{ src: string; scale?: string }>
+  original?: { source?: string }
+  thumbnail?: { source?: string }
 }
 
 function normalize(text: string): string {
@@ -204,350 +137,500 @@ function significantTokens(text: string): string[] {
 
 export function isSceneQuery(query: string): boolean {
   const parts = tokens(query)
-  if (parts.length < 2) return false
-  return parts.some((part) => ACTION_WORDS.has(part))
+  return parts.length >= 2 && parts.some((part) => ACTION_WORDS.has(part))
 }
 
-/** Animal subject of a scene phrase: "lion running" → "lion" */
 export function speciesSubject(query: string): string {
-  const subject = significantTokens(query).join(' ')
-  return subject || normalize(query)
+  return significantTokens(query).join(' ') || normalize(query)
 }
 
-/**
- * Strict species relevance based on the preferred common / scientific name.
- * matched_term is ignored for ranking — iNaturalist uses it for synonyms
- * like Fox Sparrow ↔ "Red Fox Sparrow", which polluted "red fox" results.
- *
- * Rule: every significant query token must appear as a whole word in the
- * common name (or the scientific name must equal / contain the query).
- */
-function scoreSpeciesMatch(query: string, taxon: INatTaxon): number {
+function wikiTitleFromUrl(url?: string | null): string | null {
+  if (!url) return null
+  const marker = '/wiki/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return null
+  return decodeURIComponent(url.slice(idx + marker.length))
+}
+
+function toINatPhoto(photo: INatPhoto, fallbackId: number | string = 0): AnimalPhoto | null {
+  const medium =
+    photo.medium_url ||
+    photo.url?.replace('square', 'medium') ||
+    photo.square_url ||
+    photo.url
+  const large =
+    photo.large_url ||
+    photo.original_url ||
+    photo.url?.replace('square', 'large') ||
+    medium
+  if (!medium && !large) return null
+  return {
+    id: photo.id ?? fallbackId,
+    url: large || medium!,
+    mediumUrl: medium || large!,
+    attribution: photo.attribution || 'iNaturalist',
+  }
+}
+
+function taxonCommonName(taxon: INatTaxon): string {
+  return taxon.preferred_common_name || taxon.english_common_name || taxon.name
+}
+
+function scoreINatTaxon(query: string, taxon: INatTaxon): number {
   const q = normalize(query)
   const qTokens = significantTokens(query)
-  if (qTokens.length === 0) return 0
+  if (!qTokens.length) return 0
 
-  const common = normalize(taxonName(taxon))
+  const common = normalize(taxonCommonName(taxon))
   const scientific = normalize(taxon.name)
   const commonTokens = tokens(common)
   const commonSet = new Set(commonTokens)
 
   let score = 0
-
-  if (common === q || scientific === q) {
-    score = 100
-  } else if (common.startsWith(`${q} `) || common.startsWith(q)) {
-    // "red fox" prefix of "red foxes" / exact start — still require no missing tokens
-    score = common.startsWith(q) && qTokens.every((t) => commonSet.has(t)) ? 92 : 0
-  } else {
-    const allInCommon = qTokens.every((t) => commonSet.has(t))
-    const scientificHit =
-      scientific === q ||
-      scientific.startsWith(q) ||
-      scientific.includes(` ${q} `)
-
-    if (!allInCommon && !scientificHit) return 0
-
-    if (allInCommon && commonTokens.length === qTokens.length) {
-      score = 94
-    } else if (allInCommon) {
-      const extra = commonTokens.length - qTokens.length
+  if (common === q || scientific === q) score = 100
+  else if (common.startsWith(q) && qTokens.every((t) => commonSet.has(t))) score = 92
+  else {
+    const allIn = qTokens.every((t) => commonSet.has(t))
+    if (!allIn && !scientific.includes(q)) return 0
+    if (allIn && commonTokens.length === qTokens.length) score = 94
+    else if (allIn) {
       const phrase = qTokens.join(' ')
+      const extra = commonTokens.length - qTokens.length
       const contiguous = common.includes(phrase)
-      // Contiguous "red fox" in "european red fox" beats scattered tokens.
       score = contiguous ? 86 - Math.min(extra, 5) * 3 : 62 - extra * 5
-
-      // "eastern red fox sparrow" contains "red fox" but isn't a red fox.
-      // Prefer names that end with the query phrase.
-      if (contiguous && !common.endsWith(phrase)) {
-        score -= 28
-      }
-    } else {
-      score = 58
-    }
+      if (contiguous && !common.endsWith(phrase)) score -= 28
+    } else score = 55
   }
 
   if (score <= 0) return 0
-
-  score += RANK_BONUS[taxon.rank] ?? 0
-
-  const iconic = taxon.iconic_taxon_name
-  if (
-    score >= 86 &&
-    (iconic === 'Mammalia' || iconic === 'Aves' || iconic === 'Reptilia')
-  ) {
-    score += 2
-  }
-
+  if (taxon.rank === 'species') score += 8
+  else if (taxon.rank === 'subspecies') score += 4
   return score
 }
 
-async function fetchTaxaAutocomplete(query: string): Promise<INatTaxon[]> {
-  const params = new URLSearchParams({
-    q: query,
-    per_page: '20',
-  })
-  const res = await fetch(`${INAT}/taxa/autocomplete?${params}`)
-  if (!res.ok) return []
-  const data = (await res.json()) as { results: INatTaxon[] }
-  return data.results ?? []
+function scoreWikiHit(query: string, hit: WikiSearchHit): number {
+  if (!ANIMAL_DESCRIPTION.test(hit.description)) return 0
+
+  const q = normalize(query)
+  const label = normalize(hit.label)
+  const qTokens = significantTokens(query)
+  let score = 0
+
+  if (label === q) score = 100
+  else if (label.startsWith(q)) score = 90
+  else if (qTokens.every((t) => tokens(label).includes(t))) score = 80
+  else if (label.includes(q)) score = 70
+  else score = 50
+
+  // Prefer explicit breed / species wording.
+  if (/\b(dog breed|cat breed|species of)\b/i.test(hit.description)) score += 8
+  return score
 }
 
-async function fetchTaxaSearch(query: string): Promise<INatTaxon[]> {
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!res.ok) throw new Error(`Request failed (${res.status})`)
+  return (await res.json()) as T
+}
+
+async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
   const params = new URLSearchParams({
-    q: query,
+    action: 'wbsearchentities',
+    search: query,
+    language: 'en',
+    uselang: 'en',
+    type: 'item',
+    limit: '10',
+    format: 'json',
+    origin: '*',
+  })
+
+  const data = await fetchJson<{
+    search?: Array<{ id: string; label?: string; description?: string }>
+  }>(`${WIKIDATA}?${params}`)
+
+  const animalCandidates = (data.search ?? []).filter((item) => {
+    const description = item.description || ''
+    if (NON_ANIMAL_DESCRIPTION.test(description)) return false
+    return ANIMAL_DESCRIPTION.test(description)
+  })
+  if (!animalCandidates.length) return []
+
+  const ids = animalCandidates.map((item) => item.id).join('|')
+  const entityParams = new URLSearchParams({
+    action: 'wbgetentities',
+    ids,
+    props: 'labels|descriptions|sitelinks',
+    languages: 'en',
+    sitefilter: 'enwiki',
+    format: 'json',
+    origin: '*',
+  })
+
+  const entityData = await fetchJson<{
+    entities?: Record<
+      string,
+      {
+        labels?: Record<string, { value?: string }>
+        descriptions?: Record<string, { value?: string }>
+        sitelinks?: Record<string, { title?: string }>
+      }
+    >
+  }>(`${WIKIDATA}?${entityParams}`)
+
+  const hits: WikiSearchHit[] = []
+  for (const item of animalCandidates) {
+    const entity = entityData.entities?.[item.id]
+    hits.push({
+      id: item.id,
+      label: entity?.labels?.en?.value || item.label || query,
+      description:
+        entity?.descriptions?.en?.value || item.description || '',
+      wikipediaTitle: entity?.sitelinks?.enwiki?.title ?? null,
+    })
+  }
+
+  return hits
+    .map((hit) => ({ hit, score: scoreWikiHit(query, hit) }))
+    .filter((row) => row.score >= 50)
+    .sort((a, b) => b.score - a.score)
+    .map((row) => row.hit)
+}
+
+async function searchINatTaxa(query: string): Promise<Array<{ taxon: INatTaxon; score: number }>> {
+  const q = normalize(query)
+  if (!q) return []
+
+  const autoParams = new URLSearchParams({ q, per_page: '20' })
+  const searchParams = new URLSearchParams({
+    q,
     is_active: 'true',
     taxon_id: String(ANIMALIA),
     per_page: '20',
     order: 'desc',
     order_by: 'observations_count',
   })
-  const res = await fetch(`${INAT}/taxa?${params}`)
-  if (!res.ok) return []
-  const data = (await res.json()) as { results: INatTaxon[] }
-  return data.results ?? []
-}
 
-/**
- * Species lookup uses ONLY the full species subject string.
- * We deliberately do not fall back to prefixes like "red" from "red fox",
- * which is what previously flooded results with unrelated red animals.
- */
-async function searchSpecies(speciesQuery: string): Promise<SpeciesResult[]> {
-  const q = normalize(speciesQuery)
-  if (!q) return []
-
-  const [auto, search] = await Promise.all([
-    fetchTaxaAutocomplete(q),
-    fetchTaxaSearch(q),
+  const [autoRes, searchRes] = await Promise.all([
+    fetch(`${INAT}/taxa/autocomplete?${autoParams}`),
+    fetch(`${INAT}/taxa?${searchParams}`),
   ])
+
+  const auto = autoRes.ok
+    ? ((await autoRes.json()) as { results: INatTaxon[] }).results
+    : []
+  const search = searchRes.ok
+    ? ((await searchRes.json()) as { results: INatTaxon[] }).results
+    : []
 
   const byId = new Map<number, { taxon: INatTaxon; score: number }>()
   for (const taxon of [...auto, ...search]) {
-    const score = scoreSpeciesMatch(q, taxon)
+    const score = scoreINatTaxon(q, taxon)
     if (score < 70) continue
     const existing = byId.get(taxon.id)
-    if (!existing || score > existing.score) {
-      byId.set(taxon.id, { taxon, score })
-    }
+    if (!existing || score > existing.score) byId.set(taxon.id, { taxon, score })
   }
 
-  return [...byId.values()]
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        (b.taxon.observations_count ?? 0) - (a.taxon.observations_count ?? 0),
-    )
-    .map(({ taxon }) => toSpecies(taxon))
-    .filter((item): item is SpeciesResult => item !== null)
-    .slice(0, 12)
-}
-
-function openverseTags(image: OpenverseImage): string {
-  if (!image.tags) return ''
-  return image.tags
-    .map((tag) => (typeof tag === 'string' ? tag : tag.name || ''))
-    .join(' ')
-}
-
-function scorePhotoMatch(query: string, title: string, extra = ''): number {
-  const qTokens = significantTokens(query)
-  const actionTokens = tokens(query).filter(
-    (t) => ACTION_WORDS.has(t) && t.length > 2,
+  return [...byId.values()].sort(
+    (a, b) =>
+      b.score - a.score ||
+      (b.taxon.observations_count ?? 0) - (a.taxon.observations_count ?? 0),
   )
-  if (qTokens.length === 0) return 0
-
-  const haystack = normalize(`${title} ${extra}`)
-  let score = 0
-  let matchedAnimal = 0
-  let matchedAction = 0
-
-  for (const token of qTokens) {
-    const whole = new RegExp(`(?:^|\\s)${token}(?:\\s|$)`)
-    if (whole.test(haystack)) {
-      matchedAnimal += 1
-      score += 28
-    } else if (haystack.includes(token)) {
-      matchedAnimal += 0.4
-      score += 8
-    }
-  }
-
-  for (const token of actionTokens) {
-    if (haystack.includes(token)) {
-      matchedAction += 1
-      score += 24
-    }
-  }
-
-  // All animal tokens required (so "red fox" photos must mention both).
-  if (matchedAnimal < qTokens.length) return 0
-  if (actionTokens.length > 0 && matchedAction === 0) score -= 20
-
-  if (normalize(title) === normalize(query)) score += 40
-  if (haystack.includes(normalize(query))) score += 30
-
-  return score
 }
 
-function toPhotoResult(image: OpenverseImage): PhotoResult | null {
-  const url = image.url || image.thumbnail
-  if (!url) return null
+async function wikiSummary(title: string): Promise<{
+  title: string
+  description: string | null
+  extract: string | null
+  thumbnail: string | null
+  url: string | null
+} | null> {
+  try {
+    const data = await fetchJson<{
+      title?: string
+      description?: string
+      extract?: string
+      thumbnail?: { source?: string }
+      content_urls?: { desktop?: { page?: string } }
+      type?: string
+    }>(`${WIKI}/api/rest_v1/page/summary/${encodeURIComponent(title)}`)
 
-  const attribution =
-    image.attribution ||
-    [image.creator, image.license ? `CC ${image.license}` : null]
-      .filter(Boolean)
-      .join(' · ') ||
-    'Openverse'
+    if (data.type === 'disambiguation') return null
 
-  return {
-    kind: 'photo',
-    id: image.id,
-    name: image.title?.trim() || 'Untitled photograph',
-    scientificName: image.creator ? `by ${image.creator}` : 'Openverse',
-    photo: {
-      id: image.id,
-      url,
-      mediumUrl: image.thumbnail || url,
-      attribution,
-    },
-    sourceUrl: image.foreign_landing_url || url,
-    license: image.license
-      ? `CC ${image.license}${image.license_version ? ` ${image.license_version}` : ''}`
-      : 'Unknown license',
-    creator: image.creator ?? null,
+    return {
+      title: data.title || title,
+      description: data.description ?? null,
+      extract: data.extract ?? null,
+      thumbnail: data.thumbnail?.source ?? null,
+      url: data.content_urls?.desktop?.page ?? `${WIKI}/wiki/${encodeURIComponent(title)}`,
+    }
+  } catch {
+    return null
   }
 }
 
-async function searchOpenverse(query: string): Promise<Array<{ result: PhotoResult; score: number }>> {
-  const params = new URLSearchParams({
-    q: query,
-    page_size: '20',
-    category: 'photograph',
-  })
-
-  const res = await fetch(`${OPENVERSE}/images/?${params}`)
-  if (!res.ok) return []
-
-  const data = (await res.json()) as { results?: OpenverseImage[] }
-  const scored: Array<{ result: PhotoResult; score: number }> = []
-
-  for (const image of data.results ?? []) {
-    const result = toPhotoResult(image)
-    if (!result) continue
-    const score = scorePhotoMatch(
-      query,
-      image.title || '',
-      `${image.description || ''} ${openverseTags(image)}`,
+async function wikiMediaPhotos(
+  title: string,
+  entityId: string,
+): Promise<PhotoResult[]> {
+  try {
+    const data = await fetchJson<{ items?: WikiMediaItem[] }>(
+      `${WIKI}/api/rest_v1/page/media-list/${encodeURIComponent(title)}`,
     )
-    if (score < 40) continue
-    scored.push({ result, score })
-  }
 
-  return scored
+    const photos: PhotoResult[] = []
+    for (const [index, item] of (data.items ?? []).entries()) {
+      if (item.type && item.type !== 'image') continue
+
+      const original =
+        item.original?.source ||
+        item.srcset?.[item.srcset.length - 1]?.src ||
+        item.thumbnail?.source
+      const medium =
+        item.thumbnail?.source ||
+        item.srcset?.find((s) => s.scale === '1.5x')?.src ||
+        original
+
+      if (!original && !medium) continue
+      // Skip diagrams, range maps, and status icons.
+      const file = item.title || original || ''
+      if (/\.(svg|gif)$/i.test(file)) continue
+      if (/status_|iucn|range_map|cladogram|logo/i.test(file)) continue
+
+      const caption =
+        typeof item.caption === 'string'
+          ? item.caption
+          : item.caption?.text || null
+      const name =
+        caption ||
+        (item.title || 'Photograph').replace(/^File:/, '').replace(/\.[^.]+$/, '')
+
+      const id = `wiki-media-${entityId}-${index}`
+      photos.push({
+        kind: 'photo',
+        id,
+        name,
+        scientificName: 'Wikipedia',
+        photo: {
+          id,
+          url: original || medium!,
+          mediumUrl: medium || original!,
+          attribution: 'Wikipedia / Wikimedia Commons',
+          caption,
+        },
+        sourceUrl: item.title
+          ? `https://commons.wikimedia.org/wiki/${encodeURIComponent(item.title)}`
+          : `${WIKI}/wiki/${encodeURIComponent(title)}`,
+        license: 'See source page',
+        creator: null,
+        entityId,
+      })
+    }
+    return photos
+  } catch {
+    return []
+  }
 }
 
-async function searchWikimedia(query: string): Promise<Array<{ result: PhotoResult; score: number }>> {
-  const params = new URLSearchParams({
-    action: 'query',
-    generator: 'search',
-    gsrsearch: query,
-    gsrnamespace: '6',
-    gsrlimit: '16',
-    prop: 'imageinfo',
-    iiprop: 'url|extmetadata',
-    iiurlwidth: '800',
-    format: 'json',
-    origin: '*',
-  })
+async function inatObservationPhotos(
+  taxonId: number,
+  entityId: string,
+): Promise<PhotoResult[]> {
+  try {
+    const res = await fetch(
+      `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=16&order_by=votes`,
+    )
+    if (!res.ok) return []
+    const data = (await res.json()) as {
+      results: Array<{ id: number; photos?: INatPhoto[] }>
+    }
 
-  const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`)
-  if (!res.ok) return []
+    const photos: PhotoResult[] = []
+    const seen = new Set<string>()
+    for (const obs of data.results) {
+      for (const photo of obs.photos ?? []) {
+        const converted = toINatPhoto(photo, photo.id ?? obs.id)
+        if (!converted || seen.has(converted.url)) continue
+        seen.add(converted.url)
+        photos.push({
+          kind: 'photo',
+          id: `inat-photo-${converted.id}`,
+          name: 'Field photograph',
+          scientificName: 'iNaturalist',
+          photo: converted,
+          sourceUrl: `https://www.inaturalist.org/observations/${obs.id}`,
+          license: 'iNaturalist',
+          creator: null,
+          entityId,
+        })
+      }
+    }
+    return photos
+  } catch {
+    return []
+  }
+}
 
-  const data = (await res.json()) as { query?: { pages?: Record<string, WikiPage> } }
-  const pages = Object.values(data.query?.pages ?? {})
-  const scored: Array<{ result: PhotoResult; score: number }> = []
+/**
+ * Resolve the query to animal entities first, then attach only photos that
+ * belong to those entities (Wikipedia page media + iNaturalist observations).
+ * Free-text CC image search is intentionally not used — it returns castles,
+ * choirs, and other non-animal hits for names like "Pomeranian".
+ */
+async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
+  const [wikiHits, inatHits] = await Promise.all([
+    searchWikidataAnimals(query).catch(() => [] as WikiSearchHit[]),
+    searchINatTaxa(query).catch(() => [] as Array<{ taxon: INatTaxon; score: number }>),
+  ])
 
-  for (const page of pages) {
-    const info = page.imageinfo?.[0]
-    const url = info?.thumburl || info?.url
-    if (!url) continue
-    if (!/\.(jpe?g|png|webp)/i.test(page.title) && !/\.(jpe?g|png|webp)/i.test(url)) {
+  const results: SpeciesResult[] = []
+  const seenNames = new Set<string>()
+
+  // Prefer Wikidata animal entities (covers breeds like Pomeranian).
+  for (const hit of wikiHits.slice(0, 6)) {
+    const summary = hit.wikipediaTitle
+      ? await wikiSummary(hit.wikipediaTitle)
+      : null
+
+    // If Wikidata says it's an animal but summary lacks a thumb, still keep it
+    // when we can show *some* image from media-list later; skip if no image now.
+    const thumb = summary?.thumbnail
+    if (!thumb) {
+      // Try media list for a first image.
+      if (!hit.wikipediaTitle) continue
+      const media = await wikiMediaPhotos(hit.wikipediaTitle, `wd:${hit.id}`)
+      if (!media[0]) continue
+      const key = normalize(hit.label)
+      if (seenNames.has(key)) continue
+      seenNames.add(key)
+      results.push({
+        kind: 'species',
+        id: `wd:${hit.id}`,
+        name: hit.label,
+        scientificName: hit.description,
+        rank: 'breed',
+        description: summary?.extract ?? hit.description,
+        photo: media[0].photo,
+        wikipediaTitle: hit.wikipediaTitle,
+        inatId: null,
+        wikidataId: hit.id,
+        observationsCount: 0,
+      })
       continue
     }
 
-    const artist =
-      info?.extmetadata?.Artist?.value?.replace(/<[^>]+>/g, '') ||
-      'Wikimedia Commons'
-    const license =
-      info?.extmetadata?.LicenseShortName?.value ||
-      info?.extmetadata?.License?.value ||
-      'Wikimedia'
-    const title = page.title.replace(/^File:/, '').replace(/\.[^.]+$/, '')
-    const score = scorePhotoMatch(query, title, artist)
-    if (score < 40) continue
+    const key = normalize(hit.label)
+    if (seenNames.has(key)) continue
+    seenNames.add(key)
 
-    const id = `wiki-${page.pageid}`
-    scored.push({
-      score,
-      result: {
-        kind: 'photo',
-        id,
-        name: title,
-        scientificName: `by ${artist}`,
-        photo: {
-          id,
-          url: info?.url || url,
-          mediumUrl: url,
-          attribution: artist,
-        },
-        sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
-        license,
-        creator: artist,
+    results.push({
+      kind: 'species',
+      id: `wd:${hit.id}`,
+      name: summary?.title || hit.label,
+      scientificName: hit.description,
+      rank: /breed/i.test(hit.description) ? 'breed' : 'taxon',
+      description: summary?.extract ?? hit.description,
+      photo: {
+        id: `wd-thumb-${hit.id}`,
+        url: thumb,
+        mediumUrl: thumb,
+        attribution: 'Wikipedia',
       },
+      wikipediaTitle: hit.wikipediaTitle || summary?.title || null,
+      inatId: null,
+      wikidataId: hit.id,
+      observationsCount: 0,
     })
   }
 
-  return scored
-}
+  // Add iNaturalist wildlife taxa not already covered by label.
+  for (const { taxon } of inatHits.slice(0, 8)) {
+    const name = taxonCommonName(taxon)
+    const key = normalize(name)
+    if (seenNames.has(key)) continue
+    const photo = taxon.default_photo
+      ? toINatPhoto(taxon.default_photo, taxon.id)
+      : null
+    if (!photo) continue
+    seenNames.add(key)
 
-async function searchPhotos(query: string): Promise<PhotoResult[]> {
-  const [openverse, wikimedia] = await Promise.all([
-    searchOpenverse(query).catch(() => []),
-    searchWikimedia(query).catch(() => []),
-  ])
-
-  const merged = [...openverse, ...wikimedia].sort((a, b) => b.score - a.score)
-  const seen = new Set<string>()
-  const results: PhotoResult[] = []
-
-  for (const item of merged) {
-    const key = item.result.photo.url.split('?')[0]
-    if (seen.has(key)) continue
-    seen.add(key)
-    results.push(item.result)
-    if (results.length >= 20) break
+    results.push({
+      kind: 'species',
+      id: `inat:${taxon.id}`,
+      name,
+      scientificName: taxon.name,
+      rank: taxon.rank,
+      description: null,
+      photo,
+      wikipediaTitle: wikiTitleFromUrl(taxon.wikipedia_url),
+      inatId: taxon.id,
+      wikidataId: null,
+      observationsCount: taxon.observations_count ?? 0,
+    })
   }
 
   return results
 }
 
+async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
+  const buckets = await Promise.all([
+    entity.wikipediaTitle
+      ? wikiMediaPhotos(entity.wikipediaTitle, entity.id)
+      : Promise.resolve([] as PhotoResult[]),
+    entity.inatId != null
+      ? inatObservationPhotos(entity.inatId, entity.id)
+      : Promise.resolve([] as PhotoResult[]),
+  ])
+
+  const merged: PhotoResult[] = []
+  const seen = new Set<string>()
+  for (const photo of [...buckets[0], ...buckets[1]]) {
+    const key = photo.photo.url.split('?')[0]
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(photo)
+  }
+
+  // Always include the card thumbnail if somehow missing from galleries.
+  if (entity.photo && !seen.has(entity.photo.url.split('?')[0])) {
+    merged.unshift({
+      kind: 'photo',
+      id: `entity-thumb-${entity.id}`,
+      name: entity.name,
+      scientificName: entity.scientificName,
+      photo: entity.photo,
+      sourceUrl: entity.wikipediaTitle
+        ? `${WIKI}/wiki/${encodeURIComponent(entity.wikipediaTitle)}`
+        : 'https://www.inaturalist.org',
+      license: 'See source',
+      creator: null,
+      entityId: entity.id,
+    })
+  }
+
+  return merged
+}
+
+function rankScenePhotos(photos: PhotoResult[], query: string): PhotoResult[] {
+  const actions = tokens(query).filter((t) => ACTION_WORDS.has(t) && t.length > 2)
+  if (!actions.length) return photos
+
+  return [...photos].sort((a, b) => {
+    const textA = normalize(`${a.name} ${a.photo.caption || ''}`)
+    const textB = normalize(`${b.name} ${b.photo.caption || ''}`)
+    const score = (text: string) =>
+      actions.reduce((sum, word) => sum + (text.includes(word) ? 1 : 0), 0)
+    return score(textB) - score(textA)
+  })
+}
+
 /**
- * Search pipeline:
- *
- * 1. Detect intent
- *    - scene: query contains action words ("lion running")
- *    - species: name lookup ("red fox", "Panthera leo")
- *
- * 2. Species branch
- *    - Query iNaturalist autocomplete + taxa with the FULL species subject only
- *    - Keep taxa whose common name contains every query token as a whole word
- *
- * 3. Photo branch
- *    - scene mode: search Openverse + Wikimedia for the full phrase
- *    - species mode: search photos using the best matched common name
- *      (not the raw query fragments), so we get red fox photos — not "red" noise
+ * Core pipeline:
+ * 1. Detect species vs scene intent
+ * 2. Resolve animal entities (Wikidata animal senses + iNaturalist taxa)
+ * 3. Load photographs only from those entities' Wikipedia / iNaturalist pages
  */
 export async function searchAnimals(query: string): Promise<SearchResponse> {
   const trimmed = query.trim()
@@ -563,17 +646,13 @@ export async function searchAnimals(query: string): Promise<SearchResponse> {
 
   const scene = isSceneQuery(trimmed)
   const subject = speciesSubject(trimmed)
+  const species = await resolveSpecies(subject)
 
-  const species = await searchSpecies(subject)
-
+  // Photos are always entity-scoped — never raw keyword image search.
   let photos: PhotoResult[] = []
-  if (scene) {
-    photos = await searchPhotos(trimmed)
-  } else if (species[0]) {
-    // Photos of the matched animal, keyed by its canonical common name.
-    photos = await searchPhotos(species[0].name)
-  } else {
-    photos = await searchPhotos(trimmed)
+  if (species[0]) {
+    photos = await photosForEntity(species[0])
+    if (scene) photos = rankScenePhotos(photos, trimmed)
   }
 
   return {
@@ -581,99 +660,131 @@ export async function searchAnimals(query: string): Promise<SearchResponse> {
     query: trimmed,
     speciesQuery: subject,
     species,
-    photos,
+    photos: photos.slice(0, 24),
   }
 }
 
-export async function getAnimalDetail(id: number): Promise<AnimalDetail> {
-  const [taxonRes, obsRes] = await Promise.all([
-    fetch(`${INAT}/taxa/${id}`),
-    fetch(
-      `${INAT}/observations?taxon_id=${id}&photos=true&quality_grade=research&per_page=12&order_by=votes`,
-    ),
-  ])
+export async function getAnimalDetail(id: string): Promise<AnimalDetail> {
+  if (id.startsWith('inat:')) {
+    const taxonId = Number(id.slice(5))
+    const [taxonRes, obsRes] = await Promise.all([
+      fetch(`${INAT}/taxa/${taxonId}`),
+      fetch(
+        `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=16&order_by=votes`,
+      ),
+    ])
+    if (!taxonRes.ok) throw new Error('Unable to load this animal.')
+    const taxonData = (await taxonRes.json()) as { results: INatTaxon[] }
+    const taxon = taxonData.results[0]
+    if (!taxon) throw new Error('Animal not found.')
 
-  if (!taxonRes.ok) throw new Error('Unable to load this animal.')
-
-  const taxonData = (await taxonRes.json()) as { results: INatTaxon[] }
-  const taxon = taxonData.results[0]
-  if (!taxon) throw new Error('Animal not found.')
-
-  const animal = toAnimal(taxon)
-  const photos: AnimalPhoto[] = []
-  const seen = new Set<string>()
-
-  const pushPhoto = (photo: AnimalPhoto | null) => {
-    if (!photo || seen.has(photo.url)) return
-    seen.add(photo.url)
-    photos.push(photo)
-  }
-
-  pushPhoto(animal.photo)
-
-  for (const entry of taxon.taxon_photos ?? []) {
-    pushPhoto(toPhoto(entry.photo, entry.photo.id ?? photos.length))
-  }
-
-  if (obsRes.ok) {
-    const obsData = (await obsRes.json()) as { results: INatObservation[] }
-    for (const obs of obsData.results) {
-      for (const photo of obs.photos ?? []) {
-        pushPhoto(toPhoto(photo, photo.id ?? obs.id))
-      }
+    const photos: AnimalPhoto[] = []
+    const seen = new Set<string>()
+    const push = (photo: AnimalPhoto | null) => {
+      if (!photo || seen.has(photo.url)) return
+      seen.add(photo.url)
+      photos.push(photo)
     }
-  }
 
-  let wikipediaSummary: string | null = null
-  if (taxon.wikipedia_url) {
-    const title = decodeURIComponent(
-      taxon.wikipedia_url.split('/wiki/')[1] || '',
-    )
-    if (title) {
-      try {
-        const wikiRes = await fetch(
-          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-        )
-        if (wikiRes.ok) {
-          const wiki = (await wikiRes.json()) as { extract?: string }
-          wikipediaSummary = wiki.extract ?? null
+    push(taxon.default_photo ? toINatPhoto(taxon.default_photo, taxon.id) : null)
+    for (const entry of taxon.taxon_photos ?? []) {
+      push(toINatPhoto(entry.photo, entry.photo.id ?? photos.length))
+    }
+    if (obsRes.ok) {
+      const obsData = (await obsRes.json()) as {
+        results: Array<{ id: number; photos?: INatPhoto[] }>
+      }
+      for (const obs of obsData.results) {
+        for (const photo of obs.photos ?? []) {
+          push(toINatPhoto(photo, photo.id ?? obs.id))
         }
-      } catch {
-        wikipediaSummary = null
       }
+    }
+
+    let wikipediaSummary: string | null = null
+    const title = wikiTitleFromUrl(taxon.wikipedia_url)
+    if (title) {
+      const summary = await wikiSummary(title)
+      wikipediaSummary = summary?.extract ?? null
+    }
+
+    return {
+      id,
+      name: taxonCommonName(taxon),
+      scientificName: taxon.name,
+      rank: taxon.rank,
+      description: null,
+      wikipediaSummary,
+      wikipediaUrl: taxon.wikipedia_url ?? null,
+      photos,
+      observationsCount: taxon.observations_count ?? 0,
     }
   }
 
-  return {
-    ...animal,
-    photos,
-    wikipediaSummary,
+  if (id.startsWith('wd:')) {
+    const qid = id.slice(3)
+    const entityData = await fetchJson<{
+      entities?: Record<
+        string,
+        {
+          labels?: Record<string, { value?: string }>
+          descriptions?: Record<string, { value?: string }>
+          sitelinks?: Record<string, { title?: string }>
+        }
+      >
+    }>(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`)
+
+    const entity = entityData.entities?.[qid]
+    if (!entity) throw new Error('Animal not found.')
+
+    const name = entity.labels?.en?.value || qid
+    const description = entity.descriptions?.en?.value || null
+    const wikipediaTitle = entity.sitelinks?.enwiki?.title || null
+    const summary = wikipediaTitle ? await wikiSummary(wikipediaTitle) : null
+    const media = wikipediaTitle
+      ? await wikiMediaPhotos(wikipediaTitle, id)
+      : []
+
+    const photos = media.map((item) => item.photo)
+    if (summary?.thumbnail && !photos.some((p) => p.url === summary.thumbnail)) {
+      photos.unshift({
+        id: `wd-thumb-${qid}`,
+        url: summary.thumbnail,
+        mediumUrl: summary.thumbnail,
+        attribution: 'Wikipedia',
+      })
+    }
+
+    if (!photos.length) throw new Error('No photographs found for this animal.')
+
+    return {
+      id,
+      name: summary?.title || name,
+      scientificName: description || '',
+      rank: /breed/i.test(description || '') ? 'breed' : 'taxon',
+      description,
+      wikipediaSummary: summary?.extract ?? null,
+      wikipediaUrl: summary?.url ?? null,
+      photos,
+      observationsCount: 0,
+    }
   }
+
+  throw new Error('Unknown animal id.')
 }
 
-export async function getPhotoDetail(id: string): Promise<PhotoDetail> {
-  if (id.startsWith('wiki-')) {
-    throw new Error('Use search card data for Wikimedia results.')
-  }
-
-  const res = await fetch(`${OPENVERSE}/images/${id}/`)
-  if (!res.ok) throw new Error('Unable to load this photograph.')
-
-  const image = (await res.json()) as OpenverseImage
-  const result = toPhotoResult(image)
-  if (!result) throw new Error('Photograph not found.')
-
+export async function getPhotoDetail(photo: PhotoResult): Promise<PhotoDetail> {
   return {
-    ...result,
-    description: image.description ?? null,
+    ...photo,
+    description: photo.photo.caption ?? null,
   }
 }
 
 export const SUGGESTED_ANIMALS = [
+  'pomeranian',
   'red fox',
   'lion running',
   'eagle flying',
   'humpback whale',
   'snow leopard',
-  'kingfisher',
 ] as const

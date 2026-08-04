@@ -86,6 +86,9 @@ export function AnimalDetailModal({
               {detail?.wikipediaSummary && (
                 <p className="modal__summary">{detail.wikipediaSummary}</p>
               )}
+              {!detail?.wikipediaSummary && detail?.description && (
+                <p className="modal__summary">{detail.description}</p>
+              )}
               {photoDetail?.description && (
                 <p className="modal__summary">{photoDetail.description}</p>
               )}
