@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AnimalDetail as AnimalDetailType, PhotoDetail } from '../types'
-import { prefetchTopImages } from '../lib/imageCache'
+import { usePrefetchImages } from '../hooks/usePrefetchImages'
 import { CachedImg } from './CachedImg'
 
 type AnimalDetailProps = {
@@ -25,10 +25,11 @@ export function AnimalDetailModal({
     setActivePhoto(0)
   }, [detail?.id, photoDetail?.id])
 
-  useEffect(() => {
-    if (!detail?.photos.length) return
-    prefetchTopImages(detail.photos.map((item) => item.mediumUrl))
-  }, [detail?.photos])
+  const photoUrls = useMemo(
+    () => detail?.photos.map((item) => item.mediumUrl) ?? [],
+    [detail?.photos],
+  )
+  usePrefetchImages(photoUrls)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

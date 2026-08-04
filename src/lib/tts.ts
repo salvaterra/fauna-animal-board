@@ -89,10 +89,7 @@ export async function speak(
 /** Build a short spoken summary for a completed search. */
 export function buildSearchAnnouncement(input: {
   query: string
-  mode: 'species' | 'scene'
   animalName?: string | null
-  scientificName?: string | null
-  description?: string | null
   photoCount?: number
 }): string {
   const { query, animalName, photoCount = 0 } = input

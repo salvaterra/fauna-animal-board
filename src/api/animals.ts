@@ -7,6 +7,22 @@ import type {
   SpeciesResult,
 } from '../types'
 import { cleanMediaUrl, toGridImageUrl } from '../lib/mediaUrl'
+import { dedupePhotosByUrl } from './photoUtils'
+import {
+  isPrehistoricText,
+  rankPrehistoricPhotos,
+  scoreLifeDepiction,
+} from './prehistoric'
+import {
+  ACTION_WORDS,
+  isSceneQuery,
+  normalize,
+  significantTokens,
+  speciesSubject,
+  tokens,
+} from './queryIntent'
+
+export { isSceneQuery, speciesSubject } from './queryIntent'
 
 const INAT = 'https://api.inaturalist.org/v1'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
@@ -14,114 +30,14 @@ const WIKI = 'https://en.wikipedia.org'
 const ANIMALIA = 1
 
 /**
- * Scene/action words. Presence ⇒ scene mode ("lion running").
- * Also stripped to recover the animal subject.
- */
-const ACTION_WORDS = new Set([
-  'running',
-  'run',
-  'flying',
-  'fly',
-  'swimming',
-  'swim',
-  'hunting',
-  'hunt',
-  'sleeping',
-  'sleep',
-  'eating',
-  'eat',
-  'jumping',
-  'jump',
-  'walking',
-  'walk',
-  'climbing',
-  'climb',
-  'playing',
-  'play',
-  'roaring',
-  'howling',
-  'diving',
-  'dive',
-  'resting',
-  'rest',
-  'fighting',
-  'fight',
-  'drinking',
-  'drink',
-  'grooming',
-  'groom',
-  'sitting',
-  'standing',
-  'lying',
-  'posing',
-  'close',
-  'up',
-  'baby',
-  'young',
-  'wild',
-  'in',
-  'on',
-  'at',
-  'the',
-  'a',
-  'an',
-  'of',
-  'with',
-])
-
-/**
  * Wikidata descriptions that indicate an animal entity (breed, taxon, etc.).
  * Geographic/political senses like "Pomeranian Voivodeship" fail this check.
- * Bare "animal" alone is too loose (matches video games); require stronger cues.
  */
 const ANIMAL_DESCRIPTION =
   /\b(dog breed|cat breed|breed of dog|breed of cat|breed of|species of|genus of|subspecies of|taxon|family of .+|order of .+|class of .+|species of mammal|species of bird|species of fish|species of reptile|species of amphibian|species of insect|species of|mammal species|bird species|wildlife|canine|feline|equine|livestock|dinosaur|dinosaurs|theropod|sauropod|pterosaur|mosasaur|extinct genus|extinct species|fossil taxa)\b/i
 
 const NON_ANIMAL_DESCRIPTION =
   /\b(video game|film|album|song|company|university|voivodeship|constituency|language|journal|newspaper|ship|aircraft|tank|surname|given name|commune|city|town|village|fictional character|asteroid)\b/i
-
-/** Extinct / prehistoric taxa whose Wikipedia pages are dominated by fossils. */
-const PREHISTORIC_ENTITY =
-  /dinosaur|dinosaurs|theropod|sauropod|ceratops|ornithisch|stegosaur|ankylosaur|hadrosaur|pterosaur|mosasaur|plesiosaur|ichthyosaur|extinct genus|extinct species|fossil taxa|prehistoric|saurus\b/i
-
-/** Filenames/captions that depict bones, mounts, or specimens — not living animals. */
-const FOSSIL_MEDIA =
-  /\b(skeleton|skeletal|skull|fossil|holotype|paratype|type specimen|bone|bones|cast|mount|mounted|vertebra|specimen|mandible|maxilla|jaw|tooth|teeth|dental|femur|tibia|pelvis|excavation|quarry|osteolog|dermal|skin impression|patholog|arm of|pelvis)\b/i
-
-/** Filenames/captions that depict life restorations / living reconstructions. */
-const LIFE_MEDIA =
-  /\b(life[_\s-]?reconstr|life[_\s-]?restor|life reconstruction|life restoration|_td\.|\/td\.png|in life|flesh|feathered|living animal|artist(?:'|’)s impression)\b/i
-
-function isPrehistoricText(...parts: Array<string | null | undefined>): boolean {
-  return PREHISTORIC_ENTITY.test(parts.filter(Boolean).join(' '))
-}
-
-function photoText(photo: PhotoResult): string {
-  return `${photo.name} ${photo.photo.caption ?? ''} ${photo.sourceUrl}`
-}
-
-/** Higher = better life depiction; strongly negative = bones/fossils. */
-function scoreLifeDepiction(text: string): number {
-  const hay = text.replace(/[_-]+/g, ' ')
-  const fossil = FOSSIL_MEDIA.test(hay)
-  const life = LIFE_MEDIA.test(hay)
-  if (life && !fossil) return 100
-  if (life && fossil) return -40 // e.g. "skull reconstruction"
-  if (fossil) return -100
-  // Profile / illustration PNGs without fossil keywords are often life art.
-  if (/\b(profile|illustration|reconstruction|restoration|render)\b/i.test(hay)) {
-    return 60
-  }
-  return 0
-}
-
-function rankPrehistoricPhotos(photos: PhotoResult[]): PhotoResult[] {
-  return [...photos]
-    .map((photo) => ({ photo, score: scoreLifeDepiction(photoText(photo)) }))
-    .filter((row) => row.score >= 0)
-    .sort((a, b) => b.score - a.score)
-    .map((row) => row.photo)
-}
 
 /**
  * Commons search biased toward life restorations for dinosaurs / prehistoric taxa.
@@ -263,15 +179,6 @@ type WikiMediaItem = {
   thumbnail?: { source?: string }
 }
 
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
-    .replace(/-/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
 /** Make media URLs safe for <img>: https absolute, no tracking junk. */
 function toAbsoluteMediaUrl(url: string | null | undefined): string | null {
   return cleanMediaUrl(url)
@@ -289,24 +196,6 @@ function toPhotoPair(
     url: absFull || absThumb!,
     mediumUrl: absThumb || absFull!,
   }
-}
-
-
-function tokens(text: string): string[] {
-  return normalize(text).split(' ').filter(Boolean)
-}
-
-function significantTokens(text: string): string[] {
-  return tokens(text).filter((t) => !ACTION_WORDS.has(t) && t.length > 1)
-}
-
-export function isSceneQuery(query: string): boolean {
-  const parts = tokens(query)
-  return parts.length >= 2 && parts.some((part) => ACTION_WORDS.has(part))
-}
-
-export function speciesSubject(query: string): string {
-  return significantTokens(query).join(' ') || normalize(query)
 }
 
 function wikiTitleFromUrl(url?: string | null): string | null {
@@ -1038,17 +927,10 @@ async function searchScenePhotos(
     searchCommonsScene(query, entity).catch(() => []),
   ])
 
-  const merged = [...openverse, ...commons].sort((a, b) => b.score - a.score)
-  const seen = new Set<string>()
-  const results: PhotoResult[] = []
-  for (const item of merged) {
-    const key = item.result.photo.url.split('?')[0]
-    if (seen.has(key)) continue
-    seen.add(key)
-    results.push(item.result)
-    if (results.length >= 24) break
-  }
-  return results
+  const merged = [...openverse, ...commons]
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.result)
+  return dedupePhotosByUrl(merged).slice(0, 24)
 }
 
 async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
@@ -1066,19 +948,9 @@ async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
         : Promise.resolve([] as PhotoResult[]),
     ])
 
-    const merged: PhotoResult[] = []
-    const seen = new Set<string>()
-    for (const photo of [...life, ...wiki]) {
-      const key = photo.photo.url.split('?')[0]
-      if (seen.has(key)) continue
-      seen.add(key)
-      merged.push(photo)
-    }
-
-    const ranked = rankPrehistoricPhotos(merged)
+    const ranked = rankPrehistoricPhotos(dedupePhotosByUrl([...life, ...wiki]))
     if (ranked.length > 0) return ranked
 
-    // Last resort: unfiltered wiki media (may include fossils) rather than empty.
     if (entity.wikipediaTitle) {
       return wikiMediaPhotos(entity.wikipediaTitle, entity.id)
     }
@@ -1094,16 +966,9 @@ async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
       : Promise.resolve([] as PhotoResult[]),
   ])
 
-  const merged: PhotoResult[] = []
-  const seen = new Set<string>()
-  for (const photo of [...buckets[0], ...buckets[1]]) {
-    const key = photo.photo.url.split('?')[0]
-    if (seen.has(key)) continue
-    seen.add(key)
-    merged.push(photo)
-  }
+  const merged = dedupePhotosByUrl([...buckets[0], ...buckets[1]])
 
-  if (entity.photo && !seen.has(entity.photo.url.split('?')[0])) {
+  if (entity.photo && !merged.some((p) => p.photo.url.split('?')[0] === entity.photo.url.split('?')[0])) {
     merged.unshift({
       kind: 'photo',
       id: `entity-thumb-${entity.id}`,
@@ -1302,11 +1167,3 @@ export async function getPhotoDetail(photo: PhotoResult): Promise<PhotoDetail> {
   }
 }
 
-export const SUGGESTED_ANIMALS = [
-  'pomeranian',
-  'red fox',
-  'lion running',
-  'eagle flying',
-  'humpback whale',
-  'snow leopard',
-] as const

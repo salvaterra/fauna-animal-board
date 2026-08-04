@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from 'react'
 import {
   CURATED_ANIMALS,
   type AnimalCategory,
   type CuratedAnimal,
 } from '../data/curatedAnimals'
-import { prefetchTopImages } from '../lib/imageCache'
+import { usePrefetchImages } from '../hooks/usePrefetchImages'
 import { CachedImg } from './CachedImg'
+import { useMemo } from 'react'
 
 type AacBoardProps = {
   category: AnimalCategory
@@ -19,9 +19,11 @@ export function AacBoard({ category, activeId, onSelect }: AacBoardProps) {
     return CURATED_ANIMALS.filter((animal) => animal.category === category)
   }, [category])
 
-  useEffect(() => {
-    prefetchTopImages(animals.map((animal) => animal.image))
-  }, [animals])
+  const imageUrls = useMemo(
+    () => animals.map((animal) => animal.image),
+    [animals],
+  )
+  usePrefetchImages(imageUrls)
 
   return (
     <section className="aac-board" aria-label="Animal picture board">
