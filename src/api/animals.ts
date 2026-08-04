@@ -4,7 +4,7 @@ import type {
   AnimalPhoto,
   PhotoDetail,
   PhotoResult,
-  SearchResult,
+  SearchResponse,
   SpeciesResult,
 } from '../types'
 
@@ -33,6 +33,7 @@ type INatTaxon = {
   default_photo?: INatPhoto | null
   taxon_photos?: Array<{ photo: INatPhoto }>
   iconic_taxon_name?: string
+  matched_term?: string
 }
 
 type INatObservation = {
@@ -64,6 +65,11 @@ type WikiPage = {
   }>
 }
 
+/**
+ * Words that signal a scene/action search ("lion running") rather than a
+ * species-name search ("red fox"). Also used as stopwords when stripping a
+ * phrase down to its animal subject.
+ */
 const ACTION_WORDS = new Set([
   'running',
   'run',
@@ -115,6 +121,13 @@ const ACTION_WORDS = new Set([
   'of',
   'with',
 ])
+
+const RANK_BONUS: Record<string, number> = {
+  species: 8,
+  subspecies: 4,
+  complex: 2,
+  genus: 0,
+}
 
 function toPhoto(photo: INatPhoto, fallbackId: number | string = 0): AnimalPhoto | null {
   const medium =
@@ -176,6 +189,7 @@ function normalize(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/-/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -184,70 +198,88 @@ function tokens(text: string): string[] {
   return normalize(text).split(' ').filter(Boolean)
 }
 
-function scoreSpeciesMatch(query: string, taxon: INatTaxon): number {
-  const q = normalize(query)
-  const common = normalize(taxonName(taxon))
-  const scientific = normalize(taxon.name)
-  const qTokens = tokens(query).filter((t) => !ACTION_WORDS.has(t))
-  const commonTokens = tokens(common)
-
-  if (common === q || scientific === q) return 100
-  if (qTokens.length > 0 && common === qTokens.join(' ')) return 98
-  if (common.startsWith(q) || scientific.startsWith(q)) return 90
-  if (qTokens.length > 0 && common.startsWith(qTokens.join(' '))) return 88
-
-  // Exact token equality for animal part: "lion" ↔ "Lion"
-  if (qTokens.length === 1 && commonTokens.length === 1 && commonTokens[0] === qTokens[0]) {
-    return 95
-  }
-
-  // Prefer whole-word containment over substring ("lion" in "lionfish" scores lower)
-  const wholeWord = new RegExp(`(?:^|\\s)${qTokens.join('\\s+')}(?:\\s|$)`)
-  if (qTokens.length > 0 && wholeWord.test(common)) return 82
-
-  const commonSet = new Set(commonTokens)
-  const overlap = qTokens.filter((t) => commonSet.has(t)).length
-  if (overlap === qTokens.length && qTokens.length > 0) {
-    // Penalize extra words in the common name ("Lion's Mane" vs "lion")
-    const extra = Math.max(0, commonTokens.length - qTokens.length)
-    return Math.max(55, 78 - extra * 12)
-  }
-  if (overlap > 0) return 35 + overlap * 8
-
-  if (scientific.includes(q)) return 45
-  return 0
+function significantTokens(text: string): string[] {
+  return tokens(text).filter((t) => !ACTION_WORDS.has(t) && t.length > 1)
 }
 
-function looksLikePhraseQuery(query: string): boolean {
+export function isSceneQuery(query: string): boolean {
   const parts = tokens(query)
   if (parts.length < 2) return false
   return parts.some((part) => ACTION_WORDS.has(part))
 }
 
-function animalCandidates(query: string): string[] {
-  const parts = tokens(query)
-  const candidates: string[] = []
-  const seen = new Set<string>()
+/** Animal subject of a scene phrase: "lion running" → "lion" */
+export function speciesSubject(query: string): string {
+  const subject = significantTokens(query).join(' ')
+  return subject || normalize(query)
+}
 
-  const push = (value: string) => {
-    const next = normalize(value)
-    if (!next || seen.has(next)) return
-    seen.add(next)
-    candidates.push(next)
+/**
+ * Strict species relevance based on the preferred common / scientific name.
+ * matched_term is ignored for ranking — iNaturalist uses it for synonyms
+ * like Fox Sparrow ↔ "Red Fox Sparrow", which polluted "red fox" results.
+ *
+ * Rule: every significant query token must appear as a whole word in the
+ * common name (or the scientific name must equal / contain the query).
+ */
+function scoreSpeciesMatch(query: string, taxon: INatTaxon): number {
+  const q = normalize(query)
+  const qTokens = significantTokens(query)
+  if (qTokens.length === 0) return 0
+
+  const common = normalize(taxonName(taxon))
+  const scientific = normalize(taxon.name)
+  const commonTokens = tokens(common)
+  const commonSet = new Set(commonTokens)
+
+  let score = 0
+
+  if (common === q || scientific === q) {
+    score = 100
+  } else if (common.startsWith(`${q} `) || common.startsWith(q)) {
+    // "red fox" prefix of "red foxes" / exact start — still require no missing tokens
+    score = common.startsWith(q) && qTokens.every((t) => commonSet.has(t)) ? 92 : 0
+  } else {
+    const allInCommon = qTokens.every((t) => commonSet.has(t))
+    const scientificHit =
+      scientific === q ||
+      scientific.startsWith(q) ||
+      scientific.includes(` ${q} `)
+
+    if (!allInCommon && !scientificHit) return 0
+
+    if (allInCommon && commonTokens.length === qTokens.length) {
+      score = 94
+    } else if (allInCommon) {
+      const extra = commonTokens.length - qTokens.length
+      const phrase = qTokens.join(' ')
+      const contiguous = common.includes(phrase)
+      // Contiguous "red fox" in "european red fox" beats scattered tokens.
+      score = contiguous ? 86 - Math.min(extra, 5) * 3 : 62 - extra * 5
+
+      // "eastern red fox sparrow" contains "red fox" but isn't a red fox.
+      // Prefer names that end with the query phrase.
+      if (contiguous && !common.endsWith(phrase)) {
+        score -= 28
+      }
+    } else {
+      score = 58
+    }
   }
 
-  push(query)
+  if (score <= 0) return 0
 
-  const withoutActions = parts.filter((part) => !ACTION_WORDS.has(part))
-  if (withoutActions.length > 0 && withoutActions.length < parts.length) {
-    push(withoutActions.join(' '))
+  score += RANK_BONUS[taxon.rank] ?? 0
+
+  const iconic = taxon.iconic_taxon_name
+  if (
+    score >= 86 &&
+    (iconic === 'Mammalia' || iconic === 'Aves' || iconic === 'Reptilia')
+  ) {
+    score += 2
   }
 
-  for (let end = parts.length - 1; end >= 1; end -= 1) {
-    push(parts.slice(0, end).join(' '))
-  }
-
-  return candidates
+  return score
 }
 
 async function fetchTaxaAutocomplete(query: string): Promise<INatTaxon[]> {
@@ -276,25 +308,24 @@ async function fetchTaxaSearch(query: string): Promise<INatTaxon[]> {
   return data.results ?? []
 }
 
-async function searchSpecies(query: string): Promise<SpeciesResult[]> {
-  const candidates = animalCandidates(query)
-  const batches = await Promise.all(
-    candidates.slice(0, 3).map(async (candidate) => {
-      const [auto, search] = await Promise.all([
-        fetchTaxaAutocomplete(candidate),
-        fetchTaxaSearch(candidate),
-      ])
-      return [...auto, ...search]
-    }),
-  )
+/**
+ * Species lookup uses ONLY the full species subject string.
+ * We deliberately do not fall back to prefixes like "red" from "red fox",
+ * which is what previously flooded results with unrelated red animals.
+ */
+async function searchSpecies(speciesQuery: string): Promise<SpeciesResult[]> {
+  const q = normalize(speciesQuery)
+  if (!q) return []
+
+  const [auto, search] = await Promise.all([
+    fetchTaxaAutocomplete(q),
+    fetchTaxaSearch(q),
+  ])
 
   const byId = new Map<number, { taxon: INatTaxon; score: number }>()
-  for (const taxon of batches.flat()) {
-    const score = Math.max(
-      scoreSpeciesMatch(query, taxon),
-      ...candidates.map((c) => scoreSpeciesMatch(c, taxon) - (c === normalize(query) ? 0 : 4)),
-    )
-    if (score < 55) continue
+  for (const taxon of [...auto, ...search]) {
+    const score = scoreSpeciesMatch(q, taxon)
+    if (score < 70) continue
     const existing = byId.get(taxon.id)
     if (!existing || score > existing.score) {
       byId.set(taxon.id, { taxon, score })
@@ -309,7 +340,7 @@ async function searchSpecies(query: string): Promise<SpeciesResult[]> {
     )
     .map(({ taxon }) => toSpecies(taxon))
     .filter((item): item is SpeciesResult => item !== null)
-    .slice(0, 16)
+    .slice(0, 12)
 }
 
 function openverseTags(image: OpenverseImage): string {
@@ -320,18 +351,18 @@ function openverseTags(image: OpenverseImage): string {
 }
 
 function scorePhotoMatch(query: string, title: string, extra = ''): number {
-  const qTokens = tokens(query)
+  const qTokens = significantTokens(query)
+  const actionTokens = tokens(query).filter(
+    (t) => ACTION_WORDS.has(t) && t.length > 2,
+  )
   if (qTokens.length === 0) return 0
 
   const haystack = normalize(`${title} ${extra}`)
-  const animalTokens = qTokens.filter((t) => !ACTION_WORDS.has(t))
-  const actionTokens = qTokens.filter((t) => ACTION_WORDS.has(t) && t.length > 2)
-
   let score = 0
   let matchedAnimal = 0
   let matchedAction = 0
 
-  for (const token of animalTokens) {
+  for (const token of qTokens) {
     const whole = new RegExp(`(?:^|\\s)${token}(?:\\s|$)`)
     if (whole.test(haystack)) {
       matchedAnimal += 1
@@ -349,9 +380,9 @@ function scorePhotoMatch(query: string, title: string, extra = ''): number {
     }
   }
 
-  // Require the animal subject for phrase queries.
-  if (animalTokens.length > 0 && matchedAnimal < 1) return 0
-  if (actionTokens.length > 0 && matchedAction === 0) score -= 15
+  // All animal tokens required (so "red fox" photos must mention both).
+  if (matchedAnimal < qTokens.length) return 0
+  if (actionTokens.length > 0 && matchedAction === 0) score -= 20
 
   if (normalize(title) === normalize(query)) score += 40
   if (haystack.includes(normalize(query))) score += 30
@@ -390,7 +421,6 @@ function toPhotoResult(image: OpenverseImage): PhotoResult | null {
 }
 
 async function searchOpenverse(query: string): Promise<Array<{ result: PhotoResult; score: number }>> {
-  // Anonymous Openverse requests cap page_size at 20.
   const params = new URLSearchParams({
     q: query,
     page_size: '20',
@@ -411,7 +441,7 @@ async function searchOpenverse(query: string): Promise<Array<{ result: PhotoResu
       image.title || '',
       `${image.description || ''} ${openverseTags(image)}`,
     )
-    if (score < 20) continue
+    if (score < 40) continue
     scored.push({ result, score })
   }
 
@@ -447,15 +477,16 @@ async function searchWikimedia(query: string): Promise<Array<{ result: PhotoResu
       continue
     }
 
-    const artist = info?.extmetadata?.Artist?.value?.replace(/<[^>]+>/g, '') || 'Wikimedia Commons'
+    const artist =
+      info?.extmetadata?.Artist?.value?.replace(/<[^>]+>/g, '') ||
+      'Wikimedia Commons'
     const license =
       info?.extmetadata?.LicenseShortName?.value ||
       info?.extmetadata?.License?.value ||
       'Wikimedia'
     const title = page.title.replace(/^File:/, '').replace(/\.[^.]+$/, '')
     const score = scorePhotoMatch(query, title, artist)
-
-    if (score < 20) continue
+    if (score < 40) continue
 
     const id = `wiki-${page.pageid}`
     scored.push({
@@ -496,59 +527,62 @@ async function searchPhotos(query: string): Promise<PhotoResult[]> {
     if (seen.has(key)) continue
     seen.add(key)
     results.push(item.result)
-    if (results.length >= 24) break
+    if (results.length >= 20) break
   }
 
   return results
 }
 
-export async function searchAnimals(query: string): Promise<SearchResult[]> {
+/**
+ * Search pipeline:
+ *
+ * 1. Detect intent
+ *    - scene: query contains action words ("lion running")
+ *    - species: name lookup ("red fox", "Panthera leo")
+ *
+ * 2. Species branch
+ *    - Query iNaturalist autocomplete + taxa with the FULL species subject only
+ *    - Keep taxa whose common name contains every query token as a whole word
+ *
+ * 3. Photo branch
+ *    - scene mode: search Openverse + Wikimedia for the full phrase
+ *    - species mode: search photos using the best matched common name
+ *      (not the raw query fragments), so we get red fox photos — not "red" noise
+ */
+export async function searchAnimals(query: string): Promise<SearchResponse> {
   const trimmed = query.trim()
-  if (!trimmed) return []
-
-  const phrase = looksLikePhraseQuery(trimmed)
-  const [speciesSettled, photosSettled] = await Promise.allSettled([
-    searchSpecies(trimmed),
-    searchPhotos(trimmed),
-  ])
-
-  const species =
-    speciesSettled.status === 'fulfilled' ? speciesSettled.value : []
-  const photos =
-    photosSettled.status === 'fulfilled' ? photosSettled.value : []
-
-  if (
-    speciesSettled.status === 'rejected' &&
-    photosSettled.status === 'rejected'
-  ) {
-    throw new Error('Unable to search animals right now.')
+  if (!trimmed) {
+    return {
+      mode: 'species',
+      query: '',
+      speciesQuery: '',
+      species: [],
+      photos: [],
+    }
   }
 
-  // Phrase queries like "lion running" lead with matching photographs.
-  if (phrase) {
-    const topSpecies = species
-      .filter((item) => {
-        const animalPart = tokens(trimmed)
-          .filter((t) => !ACTION_WORDS.has(t))
-          .join(' ')
-        const name = normalize(item.name)
-        return (
-          name === animalPart ||
-          name === normalize(trimmed) ||
-          (animalPart.length > 0 && name.startsWith(animalPart) && tokens(item.name).length <= tokens(animalPart).length + 1)
-        )
-      })
-      .slice(0, 2)
-    if (photos.length === 0 && topSpecies.length === 0) return species.slice(0, 8)
-    return [...photos, ...topSpecies]
+  const scene = isSceneQuery(trimmed)
+  const subject = speciesSubject(trimmed)
+
+  const species = await searchSpecies(subject)
+
+  let photos: PhotoResult[] = []
+  if (scene) {
+    photos = await searchPhotos(trimmed)
+  } else if (species[0]) {
+    // Photos of the matched animal, keyed by its canonical common name.
+    photos = await searchPhotos(species[0].name)
+  } else {
+    photos = await searchPhotos(trimmed)
   }
 
-  // Species-first for names like "red fox"; still include related photos.
-  if (species.length > 0) {
-    return [...species, ...photos.slice(0, 12)]
+  return {
+    mode: scene ? 'scene' : 'species',
+    query: trimmed,
+    speciesQuery: subject,
+    species,
+    photos,
   }
-
-  return photos
 }
 
 export async function getAnimalDetail(id: number): Promise<AnimalDetail> {
@@ -636,9 +670,9 @@ export async function getPhotoDetail(id: string): Promise<PhotoDetail> {
 }
 
 export const SUGGESTED_ANIMALS = [
+  'red fox',
   'lion running',
   'eagle flying',
-  'red fox',
   'humpback whale',
   'snow leopard',
   'kingfisher',

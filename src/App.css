@@ -190,6 +190,33 @@
   font-size: 0.95rem;
 }
 
+.results__section {
+  margin-top: 0.5rem;
+  margin-bottom: 2.25rem;
+  animation: rise-in 0.55s ease both;
+}
+
+.results__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.results__section-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.results__section-head p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
 .status {
   text-align: center;
   padding: 3rem 1rem;

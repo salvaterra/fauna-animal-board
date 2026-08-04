@@ -6,6 +6,8 @@ type AnimalGridProps = {
 }
 
 export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
+  if (results.length === 0) return null
+
   return (
     <div className="grid" role="list">
       {results.map((result) => (
@@ -23,11 +25,7 @@ export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
           />
           <div className="animal__meta">
             <h3>{result.name}</h3>
-            <p>
-              {result.kind === 'species'
-                ? result.scientificName
-                : result.scientificName}
-            </p>
+            <p>{result.scientificName}</p>
           </div>
         </button>
       ))}

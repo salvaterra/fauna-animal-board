@@ -29,7 +29,17 @@ export type PhotoResult = {
 
 export type SearchResult = SpeciesResult | PhotoResult
 
-/** @deprecated Prefer SearchResult — kept for detail loading */
+/** Species name lookup vs scene/action photograph lookup */
+export type SearchMode = 'species' | 'scene'
+
+export type SearchResponse = {
+  mode: SearchMode
+  query: string
+  speciesQuery: string
+  species: SpeciesResult[]
+  photos: PhotoResult[]
+}
+
 export type Animal = {
   id: number
   name: string
