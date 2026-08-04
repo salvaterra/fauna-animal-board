@@ -215,7 +215,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="app-shell">
+      <div className={`app-shell${searched || loading ? ' has-results' : ''}`}>
         <header className="aac-top">
           <h1 className="aac-brand">
             Fau<span>na</span>
