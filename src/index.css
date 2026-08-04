@@ -18,6 +18,9 @@
   --font-ui: 'Lexend', 'Figtree', sans-serif;
   --radius: 16px;
   --touch: 7.5rem;
+  /* Overwritten by visualViewport JS; CSS fallbacks for first paint. */
+  --app-height: 100dvh;
+  --app-top: 0px;
   color: var(--ink);
   background: var(--board);
   font-family: var(--font-ui);
@@ -32,27 +35,24 @@
   box-sizing: border-box;
 }
 
-html {
-  height: 100%;
-}
-
+html,
 body {
   margin: 0;
-  min-width: 320px;
-  min-height: 100%;
-  min-height: 100dvh;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background: var(--board);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-  overflow: hidden;
 }
 
-/* iOS Safari: fill the visible viewport, not the oversized 100vh layout box. */
-@supports (min-height: -webkit-fill-available) {
-  body {
-    min-height: -webkit-fill-available;
-  }
+body {
+  min-width: 320px;
+  position: fixed;
+  inset: 0;
+  height: var(--app-height);
+  width: 100%;
 }
 
 img {
@@ -70,16 +70,10 @@ a {
 }
 
 #root {
-  min-height: 100%;
-  min-height: 100dvh;
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-}
-
-@supports (min-height: -webkit-fill-available) {
-  #root {
-    min-height: -webkit-fill-available;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
