@@ -71,15 +71,19 @@ export async function speak(
   await ensureVoices()
   stopSpeaking()
 
-  const utterance = new SpeechSynthesisUtterance(trimmed)
-  utterance.lang = options.lang || 'en-US'
-  utterance.rate = options.rate ?? 1
-  utterance.pitch = options.pitch ?? 1
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(trimmed)
+    utterance.lang = options.lang || 'en-US'
+    utterance.rate = options.rate ?? 0.9
+    utterance.pitch = options.pitch ?? 1
 
-  const voice = pickVoice(utterance.lang)
-  if (voice) utterance.voice = voice
+    const voice = pickVoice(utterance.lang)
+    if (voice) utterance.voice = voice
 
-  window.speechSynthesis.speak(utterance)
+    utterance.onend = () => resolve()
+    utterance.onerror = () => resolve()
+    window.speechSynthesis.speak(utterance)
+  })
 }
 
 /** Build a short spoken summary for a completed search. */
@@ -91,39 +95,15 @@ export function buildSearchAnnouncement(input: {
   description?: string | null
   photoCount?: number
 }): string {
-  const {
-    query,
-    mode,
-    animalName,
-    scientificName,
-    description,
-    photoCount = 0,
-  } = input
+  const { query, animalName, photoCount = 0 } = input
 
   if (!animalName) {
     return `No animal found for ${query}.`
   }
 
-  const science =
-    scientificName &&
-    scientificName.toLowerCase() !== animalName.toLowerCase() &&
-    !/species of|dog breed|cat breed|breed of/i.test(scientificName)
-      ? `, ${scientificName}`
-      : ''
+  if (photoCount > 0) {
+    return `Here are pictures of ${animalName}.`
+  }
 
-  const lead =
-    mode === 'scene'
-      ? `For ${query}, I found ${animalName}${science}.`
-      : `Found ${animalName}${science}.`
-
-  const blurb = description
-    ? ` ${description.replace(/\s+/g, ' ').trim().slice(0, 220).replace(/[,:;]\s*$/, '')}.`
-    : ''
-
-  const photos =
-    photoCount > 0
-      ? ` Showing ${photoCount} photograph${photoCount === 1 ? '' : 's'}.`
-      : ''
-
-  return `${lead}${blurb}${photos}`
+  return `Found ${animalName}.`
 }

@@ -20,7 +20,7 @@ export function SearchBar({ value, loading, onChange, onSubmit }: SearchBarProps
         name="q"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Search animals — red fox, lion running…"
+        placeholder="Type an animal name…"
         aria-label="Search animals"
         autoComplete="off"
         autoFocus

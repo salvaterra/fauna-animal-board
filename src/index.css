@@ -1,28 +1,29 @@
 :root {
-  --bg-deep: #0f241c;
-  --bg-mid: #1a3a2f;
-  --bg-soft: #243f34;
-  --mist: #d7e4d9;
-  --mist-dim: rgba(215, 228, 217, 0.72);
-  --ink: #e8f0ea;
-  --ink-muted: rgba(232, 240, 234, 0.68);
-  --accent: #d4a574;
-  --accent-strong: #e0b686;
-  --accent-ink: #1a2e24;
-  --danger: #f0a8a0;
-  --glass: rgba(15, 36, 28, 0.55);
-  --glass-border: rgba(232, 240, 234, 0.14);
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Figtree', sans-serif;
-  --radius: 14px;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  /* Calm AAC board — light, high contrast, Proloquo-like noun yellow */
+  --board: #eef2ea;
+  --board-deep: #e2e8dc;
+  --panel: #ffffff;
+  --ink: #1c2418;
+  --ink-muted: #5a6654;
+  --line: #c5d0bc;
+  --noun: #f6e27a;
+  --noun-press: #f0d45c;
+  --noun-border: #d4b84a;
+  --folder: #f3c98b;
+  --folder-active: #e8a84a;
+  --speak: #7eb8a2;
+  --speak-ink: #14352c;
+  --danger: #c45c4a;
+  --focus: #2f6fed;
+  --font-ui: 'Lexend', 'Figtree', sans-serif;
+  --radius: 16px;
+  --touch: 7.5rem;
   color: var(--ink);
-  background: var(--bg-deep);
-  font-family: var(--font-body);
+  background: var(--board);
+  font-family: var(--font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 *,
@@ -40,23 +41,8 @@ body,
 body {
   margin: 0;
   min-width: 320px;
-  background:
-    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(212, 165, 116, 0.12), transparent 55%),
-    radial-gradient(ellipse 70% 45% at 90% 10%, rgba(90, 140, 110, 0.18), transparent 50%),
-    linear-gradient(165deg, #142820 0%, var(--bg-deep) 45%, #0c1a14 100%);
+  background: var(--board);
   color: var(--ink);
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.35;
-  background-image:
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
-  z-index: 0;
 }
 
 img {
@@ -70,49 +56,19 @@ input {
 }
 
 a {
-  color: var(--accent-strong);
+  color: #245b8a;
 }
 
 #root {
-  position: relative;
-  z-index: 1;
+  min-height: 100%;
 }
 
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes pulse-soft {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
