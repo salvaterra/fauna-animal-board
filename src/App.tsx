@@ -4,6 +4,12 @@ import { AnimalDetailModal } from './components/AnimalDetail'
 import { AnimalGrid } from './components/AnimalGrid'
 import { CuratedAnimalGrid } from './components/CuratedAnimalGrid'
 import { SearchBar } from './components/SearchBar'
+import {
+  buildSearchAnnouncement,
+  canSpeak,
+  speak,
+  stopSpeaking,
+} from './lib/tts'
 import type {
   AnimalDetail,
   PhotoDetail,
@@ -16,12 +22,21 @@ import './App.css'
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1474511320723-9a95fa167537?auto=format&fit=crop&w=2000&q=80'
 
+const VOICE_KEY = 'fauna-voice-enabled'
+
 const EMPTY: SearchResponse = {
   mode: 'species',
   query: '',
   speciesQuery: '',
   species: [],
   photos: [],
+}
+
+function readVoicePreference(): boolean {
+  if (typeof window === 'undefined') return true
+  const stored = window.localStorage.getItem(VOICE_KEY)
+  if (stored === null) return true
+  return stored === '1'
 }
 
 type Selection =
@@ -34,6 +49,8 @@ export default function App() {
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [voiceEnabled, setVoiceEnabled] = useState(readVoicePreference)
+  const [voiceSupported] = useState(() => canSpeak())
 
   const [selection, setSelection] = useState<Selection | null>(null)
   const [detail, setDetail] = useState<AnimalDetail | null>(null)
@@ -41,10 +58,21 @@ export default function App() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
 
+  useEffect(() => {
+    return () => stopSpeaking()
+  }, [])
+
+  function setVoice(next: boolean) {
+    setVoiceEnabled(next)
+    window.localStorage.setItem(VOICE_KEY, next ? '1' : '0')
+    if (!next) stopSpeaking()
+  }
+
   async function runSearch(term: string) {
     const next = term.trim()
     if (!next) return
 
+    stopSpeaking()
     setLoading(true)
     setError(null)
     setSearched(true)
@@ -60,9 +88,25 @@ export default function App() {
           block: 'start',
         })
       })
+
+      if (voiceEnabled && voiceSupported) {
+        const top = nextResponse.species[0]
+        const announcement = buildSearchAnnouncement({
+          query: nextResponse.query,
+          mode: nextResponse.mode,
+          animalName: top?.name,
+          scientificName: top?.scientificName,
+          description: top?.description,
+          photoCount: nextResponse.photos.length,
+        })
+        void speak(announcement)
+      }
     } catch (err) {
       setResponse(EMPTY)
       setError(err instanceof Error ? err.message : 'Search failed.')
+      if (voiceEnabled && voiceSupported) {
+        void speak('Search failed. Please try again.')
+      }
     } finally {
       setLoading(false)
     }
@@ -132,16 +176,38 @@ export default function App() {
             Search by name or scene — or tap an animal below for a fast start.
           </p>
 
-          <SearchBar
-            value={query}
-            loading={loading}
-            onChange={setQuery}
-            onSubmit={() => runSearch(query)}
-          />
+          <div className="search-row">
+            <SearchBar
+              value={query}
+              loading={loading}
+              onChange={setQuery}
+              onSubmit={() => runSearch(query)}
+            />
+            {voiceSupported && (
+              <button
+                type="button"
+                className={`voice-toggle${voiceEnabled ? ' is-on' : ''}`}
+                aria-pressed={voiceEnabled}
+                aria-label={
+                  voiceEnabled
+                    ? 'Mute spoken search results'
+                    : 'Enable spoken search results'
+                }
+                title={voiceEnabled ? 'Voice on' : 'Voice off'}
+                onClick={() => setVoice(!voiceEnabled)}
+              >
+                <span aria-hidden="true" className="voice-toggle__glyph">
+                  {voiceEnabled ? 'On' : 'Off'}
+                </span>
+                <span>Voice</span>
+              </button>
+            )}
+          </div>
 
           <p className="credit">
             Animals via Wikidata & iNaturalist · Photos from their Wikipedia /
             iNaturalist pages
+            {voiceSupported ? ' · Results are spoken aloud' : ''}
           </p>
         </div>
       </header>
