@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { AacBoard } from './components/AacBoard'
 import { AnimalDetailModal } from './components/AnimalDetail'
+import { MessageBar } from './components/MessageBar'
 import { SearchPanel } from './components/SearchPanel'
 import { SearchResults } from './components/SearchResults'
 import type { CuratedAnimal, AnimalCategory } from './data/curatedAnimals'
-import { CURATED_ANIMALS } from './data/curatedAnimals'
+import { CATEGORIES, CURATED_ANIMALS } from './data/curatedAnimals'
 import { useAnimalSearch } from './hooks/useAnimalSearch'
 import { useSelectionDetail } from './hooks/useSelectionDetail'
 import { useVoice } from './hooks/useVoice'
@@ -32,11 +33,12 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false)
 
   function openResults() {
-    // Synchronous view flip — do not wait on network or transitions.
+    setSearchOpen(false)
     setView('results')
   }
 
   function backToBoard() {
+    setSearchOpen(false)
     setView('board')
     detail.clearSelection()
   }
@@ -62,6 +64,15 @@ export default function App() {
     search.clearSearch()
   }
 
+  function onTypedSearch() {
+    const q = search.query.trim()
+    if (!q) return
+    openResults()
+    setMessage(q)
+    setActiveAnimalId(null)
+    void search.runSearch(q)
+  }
+
   return (
     <div className="app">
       <div
@@ -76,8 +87,9 @@ export default function App() {
           <button
             type="button"
             className="aac-search"
-            aria-label="Search tools"
+            aria-label="Search"
             aria-expanded={searchOpen}
+            aria-controls="animal-search-sheet"
             onClick={() => setSearchOpen((open) => !open)}
           >
             <svg
@@ -107,27 +119,41 @@ export default function App() {
           </button>
         </header>
 
+        <MessageBar
+          text={message}
+          speaking={voice.speaking}
+          voiceEnabled={voice.voiceEnabled}
+          onSpeak={() => void voice.speakText(message)}
+          onClear={onClear}
+          onToggleVoice={() => voice.setVoice(!voice.voiceEnabled)}
+        />
+
+        <div
+          className="aac-folders"
+          role="tablist"
+          aria-label="Animal groups"
+        >
+          {CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={category === item.id}
+              className={`aac-folder${category === item.id ? ' is-active' : ''}`}
+              onClick={() => setCategory(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <SearchPanel
           open={searchOpen}
           value={search.query}
           loading={search.loading}
-          message={message}
-          speaking={voice.speaking}
-          voiceEnabled={voice.voiceEnabled}
-          category={category}
-          onToggle={() => setSearchOpen((open) => !open)}
+          onClose={() => setSearchOpen(false)}
           onChange={search.setQuery}
-          onSubmit={() => {
-            if (!search.query.trim()) return
-            openResults()
-            setMessage(search.query.trim())
-            setActiveAnimalId(null)
-            void search.runSearch(search.query)
-          }}
-          onSpeak={() => void voice.speakText(message)}
-          onClear={onClear}
-          onToggleVoice={() => voice.setVoice(!voice.voiceEnabled)}
-          onCategoryChange={setCategory}
+          onSubmit={onTypedSearch}
         />
 
         <div className="board-fill">

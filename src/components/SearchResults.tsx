@@ -64,7 +64,7 @@ export function SearchResults({
 
         {!loading && !error && total === 0 && searched && (
           <p className="status">
-            Try another picture card, or open Search tools to type a name.
+            Try another picture card, or tap Search to type a name.
           </p>
         )}
 
