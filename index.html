@@ -11,26 +11,7 @@
       name="description"
       content="Anthony’s Zoo — an animal picture board. Tap a picture to hear the name and see photographs."
     />
-    <meta name="app-build" content="ios-fill-4" />
-    <script>
-      /* Set height before paint — iOS Safari leaves a cream gap otherwise. */
-      (function () {
-        function set() {
-          var h = Math.max(
-            window.innerHeight || 0,
-            (window.visualViewport && window.visualViewport.height) || 0,
-          )
-          if (!h) return
-          document.documentElement.style.setProperty('--app-height', h + 'px')
-          document.documentElement.style.height = h + 'px'
-        }
-        set()
-        window.addEventListener('resize', set)
-        if (window.visualViewport) {
-          window.visualViewport.addEventListener('resize', set)
-        }
-      })()
-    </script>
+    <meta name="app-build" content="ios-fixed-5" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

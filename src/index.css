@@ -18,8 +18,6 @@
   --font-ui: 'Lexend', 'Figtree', sans-serif;
   --radius: 16px;
   --touch: 7.5rem;
-  /* Set precisely by visualViewport JS after load. */
-  --app-height: 100dvh;
   color: var(--ink);
   background: var(--board);
   font-family: var(--font-ui);
@@ -34,21 +32,18 @@
   box-sizing: border-box;
 }
 
-html {
+html,
+body,
+#root {
   margin: 0;
   width: 100%;
-  height: var(--app-height);
+  height: 100%;
   overflow: hidden;
   background: var(--board);
 }
 
 body {
-  margin: 0;
   min-width: 320px;
-  width: 100%;
-  height: var(--app-height);
-  overflow: hidden;
-  background: var(--board);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
@@ -69,11 +64,8 @@ a {
 }
 
 #root {
-  width: 100%;
-  height: var(--app-height);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
