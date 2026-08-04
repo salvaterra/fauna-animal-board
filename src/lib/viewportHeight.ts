@@ -1,13 +1,17 @@
-/** Size the app to the visible iOS Safari viewport (excludes browser chrome). */
+/** Size document to the largest usable visible height (avoids cream gaps on iOS). */
 export function bindViewportHeight() {
   const root = document.documentElement
 
   const sync = () => {
-    const viewport = window.visualViewport
-    // Prefer visualViewport; fall back to innerHeight. Do not use layout
-    // viewport / inset:0 — that leaves a cream gap above the Safari bar.
-    const height = Math.round(viewport?.height ?? window.innerHeight)
+    const vv = window.visualViewport?.height ?? 0
+    const inner = window.innerHeight || 0
+    const client = root.clientHeight || 0
+    // Take the max — a too-small value leaves the cream band above Safari's bar.
+    const height = Math.round(Math.max(vv, inner, client, 0))
+    if (height <= 0) return
     root.style.setProperty('--app-height', `${height}px`)
+    root.style.height = `${height}px`
+    document.body.style.height = `${height}px`
   }
 
   const syncFrame = () => {

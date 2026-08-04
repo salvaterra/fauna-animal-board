@@ -96,11 +96,13 @@ export default function App() {
           onCategoryChange={setCategory}
         />
 
-        <AacBoard
-          category={category}
-          activeId={activeAnimalId}
-          onSelect={onPickAnimal}
-        />
+        <div className="board-fill">
+          <AacBoard
+            category={category}
+            activeId={activeAnimalId}
+            onSelect={onPickAnimal}
+          />
+        </div>
       </div>
 
       <div

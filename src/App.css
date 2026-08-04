@@ -1,6 +1,7 @@
 .app {
   width: 100%;
   height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
   display: flex;
   flex-direction: column;
   background: var(--board);
@@ -10,16 +11,12 @@
 .app-shell {
   width: min(1100px, 100%);
   margin: 0 auto;
-  /* Top safe-area for notch; keep bottom padding small — visualViewport
-     height already ends above the Safari toolbar / home indicator. */
   padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
-  padding-bottom: 0.5rem;
+  padding-bottom: 0;
   padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-height: 0;
-  height: 100%;
-  max-height: 100%;
   box-sizing: border-box;
 }
 
@@ -27,18 +24,43 @@
   display: none !important;
 }
 
-/* Board page: header + tools + cards fill remaining space. */
+/* Board page: header + tools in flow; cards absolutely fill the rest. */
 .app-shell--board {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.65rem;
   overflow: hidden;
   position: relative;
 }
 
 .app-shell--board .aac-top,
 .app-shell--board .search-panel {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+}
+
+/* Takes every leftover pixel; inner board is position:absolute. */
+.board-fill {
+  flex: 1 1 0%;
+  min-height: 0;
+  position: relative;
+}
+
+.board-fill .aac-board {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.board-fill .aac-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Results page: back + body scrolls. */
@@ -47,6 +69,7 @@
   flex-direction: column;
   gap: 0.75rem;
   overflow: hidden;
+  padding-bottom: 0.5rem;
 }
 
 /* —— Top bar —— */
@@ -284,7 +307,7 @@
   cursor: wait;
 }
 
-/* —— Picture board —— */
+/* Picture board base (size comes from .board-fill on the home page). */
 .aac-board {
   display: flex;
   flex-direction: column;
@@ -324,22 +347,6 @@
   padding-right: 0.25rem;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
-}
-
-/* Initial load: board fills remaining viewport; grid scrolls inside. */
-.app-shell--board .aac-board {
-  flex: 1 1 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.app-shell--board .aac-grid {
-  flex: 1 1 0;
-  min-height: 0;
-  height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .aac-btn {
@@ -711,7 +718,7 @@
   .app-shell {
     padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
     padding-right: max(0.65rem, env(safe-area-inset-right, 0px));
-    padding-bottom: 0.35rem;
+    padding-bottom: 0;
     padding-left: max(0.65rem, env(safe-area-inset-left, 0px));
   }
 
