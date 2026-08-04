@@ -371,8 +371,6 @@
   cursor: pointer;
   text-align: center;
   transition: transform 0.12s ease, background 0.12s ease;
-  /* Let the label sit fully inside the yellow card. */
-  overflow: hidden;
 }
 
 .aac-btn:active {
@@ -397,10 +395,9 @@
 
 .aac-btn__image {
   display: block;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 1;
-  min-height: 0;
   border-radius: 12px;
   overflow: hidden;
   background: #fff;
@@ -414,7 +411,6 @@
 }
 
 .aac-btn__label {
-  /* Never let the flex photo squeeze the name away. */
   flex: 0 0 auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -424,7 +420,7 @@
   font-size: clamp(0.95rem, 2.2vw, 1.2rem);
   font-weight: 700;
   line-height: 1.35;
-  padding: 0.2rem 0.25rem 0.45rem;
+  padding: 0.25rem 0.25rem 0.5rem;
   overflow-wrap: anywhere;
   word-break: break-word;
   hyphens: auto;
