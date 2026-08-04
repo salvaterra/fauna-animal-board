@@ -1,10 +1,13 @@
 .app {
-  /* Stretch to the visible screen edges — do not also set height. */
+  /*
+   * iOS Safari: bottom:0 alone does not give flex children a definite height.
+   * Use an explicit height from --vh (window.innerHeight / 100) instead.
+   */
   position: fixed;
   top: 0;
-  right: 0;
-  bottom: 0;
   left: 0;
+  width: 100%;
+  height: calc(var(--vh, 1vh) * 100);
   display: flex;
   flex-direction: column;
   background: var(--board);
@@ -18,9 +21,12 @@
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   padding-bottom: 0;
   padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 .app-shell[hidden] {
@@ -29,8 +35,6 @@
 
 /* Board page: header + tools in flow; cards fill the rest. */
 .app-shell--board {
-  display: flex;
-  flex-direction: column;
   gap: 0.65rem;
   overflow: hidden;
 }
@@ -41,24 +45,27 @@
 }
 
 .board-fill {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 .board-fill .aac-board {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 .board-fill .aac-grid {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -66,8 +73,6 @@
 
 /* Results page: back + body scrolls. */
 .app-shell--results {
-  display: flex;
-  flex-direction: column;
   gap: 0.75rem;
   overflow: hidden;
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
