@@ -23,7 +23,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'dog',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/26/YellowLabradorLooking_new.jpg/320px-YellowLabradorLooking_new.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/307568930/medium.jpg',
   },
   {
     id: 'cat',
@@ -32,7 +32,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'cat',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Cat03.jpg/320px-Cat03.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/129658776/medium.jpg',
   },
   {
     id: 'red-fox',
@@ -41,7 +41,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'red fox',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/Fox_-_British_Wildlife_Centre_%2817429406401%29.jpg/320px-Fox_-_British_Wildlife_Centre_%2817429406401%29.jpg',
+      'https://static.inaturalist.org/photos/265916780/medium.jpg',
   },
   {
     id: 'lion',
@@ -50,7 +50,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'lion',
     category: 'wild',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Lion_waiting_in_Namibia.jpg/320px-Lion_waiting_in_Namibia.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/9225318/medium.jpg',
   },
   {
     id: 'tiger',
@@ -59,7 +59,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'tiger',
     category: 'wild',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Tiger.50.jpg/320px-Tiger.50.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/13207883/medium.jpg',
   },
   {
     id: 'elephant',
@@ -68,7 +68,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'african elephant',
     category: 'wild',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/African_Bush_Elephant.jpg/320px-African_Bush_Elephant.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/93674728/medium.jpg',
   },
   {
     id: 'bear',
@@ -77,7 +77,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'brown bear',
     category: 'wild',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/2010-kodiak-bear-1.jpg/320px-2010-kodiak-bear-1.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/1491897/medium.jpg',
   },
   {
     id: 'wolf',
@@ -86,7 +86,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'gray wolf',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Eurasian_wolf_2.jpg/320px-Eurasian_wolf_2.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/43410580/medium.jpg',
   },
   {
     id: 'panda',
@@ -95,7 +95,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'giant panda',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Grosser_Panda.JPG/320px-Grosser_Panda.JPG',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/150277588/medium.jpg',
   },
   {
     id: 'deer',
@@ -104,7 +104,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'red deer',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Red_Deer.jpg/320px-Red_Deer.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/25186445/medium.jpg',
   },
   {
     id: 'horse',
@@ -113,7 +113,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'horse',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Nokota_Horses_cropped.jpg/320px-Nokota_Horses_cropped.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/23672580/medium.jpeg',
   },
   {
     id: 'rabbit',
@@ -122,7 +122,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'european rabbit',
     category: 'mammals',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Oryctolagus_cuniculus_rc.jpg/320px-Oryctolagus_cuniculus_rc.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/520690657/medium.jpg',
   },
   {
     id: 'eagle',
@@ -131,7 +131,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'bald eagle',
     category: 'birds',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/About_to_Launch_%2826075294774%29.jpg/320px-About_to_Launch_%2826075294774%29.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/341016703/medium.jpeg',
   },
   {
     id: 'owl',
@@ -140,7 +140,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'barn owl',
     category: 'birds',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Tyto_alba_-British_Wildlife_Centre%2C_Surrey%2C_England-8a_%281%29.jpg/320px-Tyto_alba_-British_Wildlife_Centre%2C_Surrey%2C_England-8a_%281%29.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/344982737/medium.jpeg',
   },
   {
     id: 'penguin',
@@ -149,7 +149,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'emperor penguin',
     category: 'birds',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Emperor_Penguin_Manchot_empereur.jpg/320px-Emperor_Penguin_Manchot_empereur.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/7229/medium.jpg',
   },
   {
     id: 'duck',
@@ -158,7 +158,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'mallard',
     category: 'birds',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Anas_platyrhynchos_male_female_quadrat.jpg/320px-Anas_platyrhynchos_male_female_quadrat.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/95268822/medium.jpg',
   },
   {
     id: 'whale',
@@ -167,7 +167,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'humpback whale',
     category: 'ocean',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Humpback_Whale_underwater_shot.jpg/320px-Humpback_Whale_underwater_shot.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/255461843/medium.jpg',
   },
   {
     id: 'dolphin',
@@ -176,7 +176,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'bottlenose dolphin',
     category: 'ocean',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Tursiops_truncatus_01.jpg/320px-Tursiops_truncatus_01.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/611231392/medium.jpg',
   },
   {
     id: 'shark',
@@ -185,7 +185,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'great white shark',
     category: 'ocean',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/White_shark.jpg/320px-White_shark.jpg',
+      'https://static.inaturalist.org/photos/177202266/medium.jpeg',
   },
   {
     id: 'fish',
@@ -194,7 +194,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     query: 'clownfish',
     category: 'ocean',
     image:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Amphiprion_ocellaris_%28Clown_anemonefish%29_at_Shark_Reef_Aquarium.jpg/320px-Amphiprion_ocellaris_%28Clown_anemonefish%29_at_Shark_Reef_Aquarium.jpg',
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/21653035/medium.jpeg',
   },
 ]
 
