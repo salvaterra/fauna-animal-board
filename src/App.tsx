@@ -6,13 +6,14 @@ import { SearchResults } from './components/SearchResults'
 import type { CuratedAnimal, AnimalCategory } from './data/curatedAnimals'
 import { CURATED_ANIMALS } from './data/curatedAnimals'
 import { useAnimalSearch } from './hooks/useAnimalSearch'
-import { useScrollToResults } from './hooks/useScrollToResults'
 import { useSelectionDetail } from './hooks/useSelectionDetail'
 import { useVoice } from './hooks/useVoice'
 import { prefetchTopImages } from './lib/imageCache'
 import './App.css'
 
 prefetchTopImages(CURATED_ANIMALS.map((animal) => animal.image))
+
+type AppView = 'board' | 'results'
 
 export default function App() {
   const voice = useVoice()
@@ -24,14 +25,24 @@ export default function App() {
   })
   const detail = useSelectionDetail(voice.speakText, voice.voiceEnabled)
 
+  const [view, setView] = useState<AppView>('board')
   const [message, setMessage] = useState('')
   const [activeAnimalId, setActiveAnimalId] = useState<string | null>(null)
   const [category, setCategory] = useState<AnimalCategory>('all')
   const [searchOpen, setSearchOpen] = useState(false)
 
-  useScrollToResults(search.searched, search.loading)
+  function openResults() {
+    // Synchronous view flip — do not wait on network or transitions.
+    setView('results')
+  }
+
+  function backToBoard() {
+    setView('board')
+    detail.clearSelection()
+  }
 
   function onPickAnimal(animal: CuratedAnimal) {
+    openResults()
     setActiveAnimalId(animal.id)
     setMessage(animal.speak)
     search.setQuery(animal.query)
@@ -51,7 +62,9 @@ export default function App() {
   return (
     <div className="app">
       <div
-        className={`app-shell${search.searched || search.loading ? ' has-results' : ''}`}
+        className="app-shell app-shell--board"
+        hidden={view !== 'board'}
+        inert={view !== 'board' ? true : undefined}
       >
         <header className="aac-top">
           <h1 className="aac-brand">
@@ -72,6 +85,7 @@ export default function App() {
           onChange={search.setQuery}
           onSubmit={() => {
             if (!search.query.trim()) return
+            openResults()
             setMessage(search.query.trim())
             setActiveAnimalId(null)
             void search.runSearch(search.query)
@@ -87,12 +101,19 @@ export default function App() {
           activeId={activeAnimalId}
           onSelect={onPickAnimal}
         />
+      </div>
 
+      <div
+        className="app-shell app-shell--results"
+        hidden={view !== 'results'}
+        inert={view !== 'results' ? true : undefined}
+      >
         <SearchResults
           response={search.response}
           loading={search.loading}
           searched={search.searched}
           error={search.error}
+          onBack={backToBoard}
           onSelect={detail.onSelect}
         />
       </div>

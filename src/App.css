@@ -14,40 +14,39 @@
   padding-right: max(1rem, env(safe-area-inset-right));
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   padding-left: max(1rem, env(safe-area-inset-left));
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
   flex: 1;
   min-height: 0;
-  height: 100%;
   box-sizing: border-box;
-}
-
-/*
- * Initial load (no results): CSS grid with 1fr board row so cards fill
- * all remaining viewport space. Nested flex alone was leaving a bottom gap.
- */
-.app-shell:not(.has-results) {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
   /* Fill the visible viewport even when parent % height fails (mobile Safari). */
   height: 100svh;
   height: 100dvh;
   max-height: 100svh;
   max-height: 100dvh;
+}
+
+.app-shell[hidden] {
+  display: none !important;
+}
+
+/* Board page: header + tools + cards fill remaining space. */
+.app-shell--board {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.75rem;
   overflow: hidden;
 }
 
-.app-shell:not(.has-results) .aac-top,
-.app-shell:not(.has-results) .search-panel {
+.app-shell--board .aac-top,
+.app-shell--board .search-panel {
   min-height: 0;
 }
 
-.app-shell.has-results {
-  height: auto;
-  min-height: 100%;
-  max-height: none;
-  overflow: visible;
+/* Results page: back + header fixed feel, body scrolls. */
+.app-shell--results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
 }
 
 /* —— Top bar —— */
@@ -298,14 +297,14 @@
 }
 
 /* Initial load: board fills remaining viewport; grid scrolls inside. */
-.app-shell:not(.has-results) .aac-board {
+.app-shell--board .aac-board {
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-.app-shell:not(.has-results) .aac-grid {
+.app-shell--board .aac-grid {
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
@@ -381,12 +380,47 @@
   max-width: 100%;
 }
 
-/* —— Results —— */
+/* —— Results page —— */
 .results {
-  display: grid;
-  gap: 1rem;
-  padding-top: 0.5rem;
-  scroll-margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.results-back {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 4.25rem;
+  padding: 0.85rem 1.25rem;
+  border: 4px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: clamp(1.25rem, 3.5vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.results-back:active {
+  transform: scale(0.985);
+  background: var(--board-deep);
+}
+
+.results-back:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.results__header {
+  flex-shrink: 0;
 }
 
 .results__header h2 {
@@ -401,6 +435,18 @@
   margin: 0;
   color: var(--ink-muted);
   font-weight: 500;
+}
+
+.results__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.5rem;
 }
 
 .results__section {

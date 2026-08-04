@@ -6,6 +6,7 @@ type SearchResultsProps = {
   loading: boolean
   searched: boolean
   error: string | null
+  onBack: () => void
   onSelect: (result: SearchResult) => void
 }
 
@@ -14,65 +15,75 @@ export function SearchResults({
   loading,
   searched,
   error,
+  onBack,
   onSelect,
 }: SearchResultsProps) {
-  if (!searched && !loading) return null
-
   const total = response.species.length + response.photos.length
   const topName = response.species[0]?.name
+  const title = loading
+    ? 'Loading pictures…'
+    : total
+      ? `Pictures of ${topName || response.query}`
+      : searched
+        ? 'No pictures found'
+        : 'Looking up pictures…'
 
   return (
     <main className="results" id="results">
+      <button
+        type="button"
+        className="results-back"
+        onClick={onBack}
+      >
+        ← Back to board
+      </button>
+
       <div className="results__header">
-        <h2>
-          {loading
-            ? 'Loading pictures…'
-            : total
-              ? `Pictures of ${topName || response.query}`
-              : 'No pictures found'}
-        </h2>
+        <h2>{title}</h2>
         {!loading && total > 0 && <p>Tap a picture to look closer</p>}
       </div>
 
-      {error && <p className="status status--error">{error}</p>}
+      <div className="results__body">
+        {error && <p className="status status--error">{error}</p>}
 
-      {loading && (
-        <div className="grid" aria-hidden="true">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="skeleton" />
-          ))}
-        </div>
-      )}
+        {loading && (
+          <div className="grid" aria-hidden="true">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} className="skeleton" />
+            ))}
+          </div>
+        )}
 
-      {!loading && !error && total === 0 && searched && (
-        <p className="status">
-          Try another picture card, or open Search tools to type a name.
-        </p>
-      )}
+        {!loading && !error && total === 0 && searched && (
+          <p className="status">
+            Try another picture card, or open Search tools to type a name.
+          </p>
+        )}
 
-      {!loading && total > 0 && (
-        <>
-          {response.photos.length > 0 && (
-            <section className="results__section">
-              <div className="results__section-head">
-                <h3>Photographs</h3>
-                <p>{response.photos.length}</p>
-              </div>
-              <AnimalGrid results={response.photos} onSelect={onSelect} />
-            </section>
-          )}
+        {!loading && total > 0 && (
+          <>
+            {response.photos.length > 0 && (
+              <section className="results__section">
+                <div className="results__section-head">
+                  <h3>Photographs</h3>
+                  <p>{response.photos.length}</p>
+                </div>
+                <AnimalGrid results={response.photos} onSelect={onSelect} />
+              </section>
+            )}
 
-          {response.species.length > 1 && (
-            <section className="results__section">
-              <div className="results__section-head">
-                <h3>More matches</h3>
-                <p>{response.species.length}</p>
-              </div>
-              <AnimalGrid results={response.species} onSelect={onSelect} />
-            </section>
-          )}
-        </>
-      )}
+            {response.species.length > 1 && (
+              <section className="results__section">
+                <div className="results__section-head">
+                  <h3>More matches</h3>
+                  <p>{response.species.length}</p>
+                </div>
+                <AnimalGrid results={response.species} onSelect={onSelect} />
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </main>
   )
 }
