@@ -6,7 +6,7 @@ Built for clear, predictable interaction: large yellow noun buttons, a message w
 
 ## Features
 
-- Picture vocabulary board (mammals, birds, ocean, wild)
+- Picture vocabulary board with 100+ animals (farm, mammals, birds, ocean, wild, bugs)
 - Tap-to-speak with device text-to-speech
 - Message bar with Speak / Clear / Voice controls
 - Animal entity search via Wikidata + iNaturalist
