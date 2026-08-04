@@ -1,5 +1,5 @@
 import { startTransition, useState } from 'react'
-import { searchAnimals } from '../api/animals'
+import { getCachedSearch, searchAnimals } from '../api/animals'
 import { buildSearchAnnouncement } from '../lib/tts'
 import type { SearchResponse } from '../types'
 
@@ -40,9 +40,21 @@ export function useAnimalSearch({
     if (!next) return
 
     silence()
-    setLoading(true)
     setError(null)
     setSearched(true)
+
+    const cached = getCachedSearch(next)
+    if (cached) {
+      // Instant path — no loading flash, no network.
+      setLoading(false)
+      setResponse(cached)
+      if (options?.announce !== false && voiceEnabled && voiceSupported) {
+        announceResults(cached, next, speakText)
+      }
+      return
+    }
+
+    setLoading(true)
 
     try {
       const nextResponse = await searchAnimals(next)
@@ -51,15 +63,7 @@ export function useAnimalSearch({
       })
 
       if (options?.announce !== false && voiceEnabled && voiceSupported) {
-        const top = nextResponse.species[0]
-        const announcement = top
-          ? buildSearchAnnouncement({
-              animalName: top.name,
-              photoCount: nextResponse.photos.length,
-              query: nextResponse.query,
-            })
-          : `No animal found for ${next}.`
-        void speakText(announcement)
+        announceResults(nextResponse, next, speakText)
       }
     } catch (err) {
       setResponse(EMPTY)
@@ -89,4 +93,20 @@ export function useAnimalSearch({
     runSearch,
     clearSearch,
   }
+}
+
+function announceResults(
+  response: SearchResponse,
+  fallbackQuery: string,
+  speakText: SpeakText,
+) {
+  const top = response.species[0]
+  const announcement = top
+    ? buildSearchAnnouncement({
+        animalName: top.name,
+        photoCount: response.photos.length,
+        query: response.query,
+      })
+    : `No animal found for ${fallbackQuery}.`
+  void speakText(announcement)
 }

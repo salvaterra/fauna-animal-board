@@ -7,6 +7,7 @@ import type {
   SpeciesResult,
 } from '../types'
 import { cleanMediaUrl, toGridImageUrl } from '../lib/mediaUrl'
+import { createAsyncCache, searchCacheKey } from '../lib/asyncCache'
 import { dedupePhotosByUrl } from './photoUtils'
 import {
   isPrehistoricText,
@@ -24,6 +25,16 @@ import {
 } from './queryIntent'
 
 export { isSceneQuery, speciesSubject } from './queryIntent'
+
+const searchCache = createAsyncCache<SearchResponse>({ max: 40 })
+const detailCache = createAsyncCache<AnimalDetail>({ max: 24 })
+
+/** Sync peek for UI — skip loading flash on repeat searches. */
+export function getCachedSearch(query: string): SearchResponse | null {
+  const key = searchCacheKey(query)
+  if (!key) return null
+  return searchCache.peek(key) ?? null
+}
 
 const INAT = 'https://api.inaturalist.org/v1'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
@@ -1078,6 +1089,11 @@ export async function searchAnimals(query: string): Promise<SearchResponse> {
     }
   }
 
+  const key = searchCacheKey(trimmed)
+  return searchCache.getOrLoad(key, () => loadSearchAnimals(trimmed))
+}
+
+async function loadSearchAnimals(trimmed: string): Promise<SearchResponse> {
   const scene = isSceneQuery(trimmed)
   const subject = speciesSubject(trimmed)
   let species = await resolveSpecies(subject)
@@ -1110,6 +1126,10 @@ export async function searchAnimals(query: string): Promise<SearchResponse> {
 }
 
 export async function getAnimalDetail(id: string): Promise<AnimalDetail> {
+  return detailCache.getOrLoad(id, () => loadAnimalDetail(id))
+}
+
+async function loadAnimalDetail(id: string): Promise<AnimalDetail> {
   if (id.startsWith('inat:')) {
     const taxonId = Number(id.slice(5))
     const [taxonRes, obsRes] = await Promise.all([
