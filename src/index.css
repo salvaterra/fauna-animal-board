@@ -18,9 +18,8 @@
   --font-ui: 'Lexend', 'Figtree', sans-serif;
   --radius: 16px;
   --touch: 7.5rem;
-  /* Overwritten by visualViewport JS; CSS fallbacks for first paint. */
+  /* Set precisely by visualViewport JS after load. */
   --app-height: 100dvh;
-  --app-top: 0px;
   color: var(--ink);
   background: var(--board);
   font-family: var(--font-ui);
@@ -35,24 +34,24 @@
   box-sizing: border-box;
 }
 
-html,
-body {
+html {
   margin: 0;
   width: 100%;
-  height: 100%;
+  height: var(--app-height);
+  overflow: hidden;
+  background: var(--board);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  width: 100%;
+  height: var(--app-height);
   overflow: hidden;
   background: var(--board);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-}
-
-body {
-  min-width: 320px;
-  position: fixed;
-  inset: 0;
-  height: var(--app-height);
-  width: 100%;
 }
 
 img {
@@ -70,10 +69,11 @@ a {
 }
 
 #root {
-  height: 100%;
   width: 100%;
+  height: var(--app-height);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
