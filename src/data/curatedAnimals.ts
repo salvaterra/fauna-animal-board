@@ -1,4 +1,12 @@
-export type AnimalCategory = 'all' | 'farm' | 'mammals' | 'birds' | 'ocean' | 'wild' | 'bugs'
+export type AnimalCategory =
+  | 'all'
+  | 'farm'
+  | 'mammals'
+  | 'birds'
+  | 'ocean'
+  | 'wild'
+  | 'bugs'
+  | 'dinosaurs'
 
 export type CuratedAnimal = {
   id: string
@@ -13,7 +21,7 @@ export type CuratedAnimal = {
 
 /**
  * AAC-style picture vocabulary for animals.
- * 104 curated entries with iNaturalist photos.
+ * Curated entries with clear photo/illustration symbols.
  */
 export const CURATED_ANIMALS: CuratedAnimal[] = [
   {
@@ -848,6 +856,168 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     category: 'bugs',
     image: 'https://inaturalist-open-data.s3.amazonaws.com/photos/4202184/medium.jpg',
   },
+  {
+    id: 't-rex',
+    label: 'T. rex',
+    speak: 'T rex',
+    query: 'Tyrannosaurus rex',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Tyrannosaurus_TD.png/500px-Tyrannosaurus_TD.png',
+  },
+  {
+    id: 'triceratops',
+    label: 'Triceratops',
+    speak: 'Triceratops',
+    query: 'Triceratops',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Triceratops_TD.png/500px-Triceratops_TD.png',
+  },
+  {
+    id: 'stegosaurus',
+    label: 'Stegosaurus',
+    speak: 'Stegosaurus',
+    query: 'Stegosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/Stegosaurus_TD.png/500px-Stegosaurus_TD.png',
+  },
+  {
+    id: 'velociraptor',
+    label: 'Velociraptor',
+    speak: 'Velociraptor',
+    query: 'Velociraptor',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Velociraptor_TD.png/500px-Velociraptor_TD.png',
+  },
+  {
+    id: 'brachiosaurus',
+    label: 'Brachiosaurus',
+    speak: 'Brachiosaurus',
+    query: 'Brachiosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Brachiosaurus_TD.png/500px-Brachiosaurus_TD.png',
+  },
+  {
+    id: 'diplodocus',
+    label: 'Diplodocus',
+    speak: 'Diplodocus',
+    query: 'Diplodocus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Diplodocus_TD.png/500px-Diplodocus_TD.png',
+  },
+  {
+    id: 'apatosaurus',
+    label: 'Apatosaurus',
+    speak: 'Apatosaurus',
+    query: 'Apatosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Apatosaurus_TD.png/500px-Apatosaurus_TD.png',
+  },
+  {
+    id: 'ankylosaurus',
+    label: 'Ankylosaurus',
+    speak: 'Ankylosaurus',
+    query: 'Ankylosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Ankylosaurus_TD.png/500px-Ankylosaurus_TD.png',
+  },
+  {
+    id: 'spinosaurus',
+    label: 'Spinosaurus',
+    speak: 'Spinosaurus',
+    query: 'Spinosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Spinosaurus_TD.png/500px-Spinosaurus_TD.png',
+  },
+  {
+    id: 'allosaurus',
+    label: 'Allosaurus',
+    speak: 'Allosaurus',
+    query: 'Allosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Allosaurus_TD.png/500px-Allosaurus_TD.png',
+  },
+  {
+    id: 'dilophosaurus',
+    label: 'Dilophosaurus',
+    speak: 'Dilophosaurus',
+    query: 'Dilophosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Dilophosaurus_TD.png/500px-Dilophosaurus_TD.png',
+  },
+  {
+    id: 'carnotaurus',
+    label: 'Carnotaurus',
+    speak: 'Carnotaurus',
+    query: 'Carnotaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Carnotaurus_TD.png/500px-Carnotaurus_TD.png',
+  },
+  {
+    id: 'parasaurolophus',
+    label: 'Parasaurolophus',
+    speak: 'Parasaurolophus',
+    query: 'Parasaurolophus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Parasaurolophus_TD.png/500px-Parasaurolophus_TD.png',
+  },
+  {
+    id: 'iguanodon',
+    label: 'Iguanodon',
+    speak: 'Iguanodon',
+    query: 'Iguanodon',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Iguanodon_TD.png/500px-Iguanodon_TD.png',
+  },
+  {
+    id: 'pachycephalosaurus',
+    label: 'Pachycephalosaurus',
+    speak: 'Pachycephalosaurus',
+    query: 'Pachycephalosaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Pachycephalosaurus_TD.png/500px-Pachycephalosaurus_TD.png',
+  },
+  {
+    id: 'compsognathus',
+    label: 'Compsognathus',
+    speak: 'Compsognathus',
+    query: 'Compsognathus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Compsognathus_TD.png/500px-Compsognathus_TD.png',
+  },
+  {
+    id: 'pteranodon',
+    label: 'Pteranodon',
+    speak: 'Pteranodon',
+    query: 'Pteranodon',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Pteranodon_TD.png/500px-Pteranodon_TD.png',
+  },
+  {
+    id: 'mosasaurus',
+    label: 'Mosasaurus',
+    speak: 'Mosasaurus',
+    query: 'Mosasaurus',
+    category: 'dinosaurs',
+    image:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Mosasaurus_hoffmanni_life.jpg/500px-Mosasaurus_hoffmanni_life.jpg',
+  },
 ]
 
 export const CATEGORIES: Array<{ id: AnimalCategory; label: string }> = [
@@ -858,4 +1028,5 @@ export const CATEGORIES: Array<{ id: AnimalCategory; label: string }> = [
   { id: 'ocean', label: 'Ocean' },
   { id: 'wild', label: 'Wild' },
   { id: 'bugs', label: 'Bugs' },
+  { id: 'dinosaurs', label: 'Dinosaurs' },
 ]
