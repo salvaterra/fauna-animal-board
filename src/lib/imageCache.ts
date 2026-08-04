@@ -1,13 +1,12 @@
 /** How many images to prefetch + load eagerly (above the fold). */
-export const EAGER_IMAGE_COUNT = 10
+export const EAGER_IMAGE_COUNT = 4
 
 const warmed = new Set<string>()
 const inflight = new Map<string, Promise<void>>()
 
 /**
  * Warm the browser HTTP cache via Image() only.
- * Avoid fetch()+Cache Storage for cross-origin hosts — failed/rate-limited
- * responses were poisoning loads so grid thumbs broke while full URLs worked.
+ * Keep concurrency low — Wikimedia rate-limits bursts of large originals.
  */
 export function prefetchImage(url: string): Promise<void> {
   if (!url || warmed.has(url)) return Promise.resolve()
@@ -19,7 +18,6 @@ export function prefetchImage(url: string): Promise<void> {
   const task = new Promise<void>((resolve) => {
     const img = new Image()
     img.decoding = 'async'
-    img.referrerPolicy = 'no-referrer'
     img.onload = () => {
       warmed.add(url)
       inflight.delete(url)
@@ -36,14 +34,17 @@ export function prefetchImage(url: string): Promise<void> {
   return task
 }
 
-/** Prefetch the first N image URLs (default: top 10). */
+/** Prefetch the first N image URLs sequentially in small batches. */
 export function prefetchTopImages(
   urls: readonly string[],
   limit = EAGER_IMAGE_COUNT,
 ): void {
-  for (const url of urls.slice(0, limit)) {
-    void prefetchImage(url)
-  }
+  const list = urls.filter(Boolean).slice(0, limit)
+  void (async () => {
+    for (const url of list) {
+      await prefetchImage(url)
+    }
+  })()
 }
 
 export function isImageWarmed(url: string): boolean {

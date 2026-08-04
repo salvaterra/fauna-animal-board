@@ -6,6 +6,7 @@ import type {
   SearchResponse,
   SpeciesResult,
 } from '../types'
+import { cleanMediaUrl, toGridImageUrl } from '../lib/mediaUrl'
 
 const INAT = 'https://api.inaturalist.org/v1'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
@@ -81,7 +82,7 @@ const NON_ANIMAL_DESCRIPTION =
 
 /** Extinct / prehistoric taxa whose Wikipedia pages are dominated by fossils. */
 const PREHISTORIC_ENTITY =
-  /\b(dinosaur|dinosaurs|theropod|sauropod|ceratops|ornithisch|stegosaur|ankylosaur|hadrosaur|pterosaur|mosasaur|plesiosaur|ichthyosaur|extinct genus|extinct species|fossil taxa|prehistoric)\b/i
+  /dinosaur|dinosaurs|theropod|sauropod|ceratops|ornithisch|stegosaur|ankylosaur|hadrosaur|pterosaur|mosasaur|plesiosaur|ichthyosaur|extinct genus|extinct species|fossil taxa|prehistoric|saurus\b/i
 
 /** Filenames/captions that depict bones, mounts, or specimens — not living animals. */
 const FOSSIL_MEDIA =
@@ -148,7 +149,7 @@ async function commonsLifePhotos(
     gsrlimit: '24',
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
-    iiurlwidth: '900',
+    iiurlwidth: '500',
     format: 'json',
     origin: '*',
   })
@@ -177,13 +178,11 @@ async function commonsLifePhotos(
     const photos: PhotoResult[] = []
     for (const page of Object.values(data.query?.pages ?? {})) {
       const info = page.imageinfo?.[0]
-      const rawThumb = info?.thumburl || info?.url
-      const absFull = toAbsoluteMediaUrl(info?.url || rawThumb)
-      const absThumb = toAbsoluteMediaUrl(rawThumb) || absFull
-      if (!absFull && !absThumb) continue
+      const pair = toPhotoPair(info?.url, info?.thumburl)
+      if (!pair) continue
       if (
         !/\.(jpe?g|png|webp)/i.test(page.title) &&
-        !/\.(jpe?g|png|webp)/i.test(absFull || absThumb || '')
+        !/\.(jpe?g|png|webp)/i.test(pair.url)
       ) {
         continue
       }
@@ -206,10 +205,8 @@ async function commonsLifePhotos(
         scientificName: `by ${artist}`,
         photo: {
           id,
-          url: absFull || absThumb!,
-          // Prefer full file for grid display — Commons thumbs are rate-limited
-          // more often and were showing as broken while detail (full URL) worked.
-          mediumUrl: absFull || absThumb!,
+          url: pair.url,
+          mediumUrl: pair.mediumUrl,
           attribution: artist,
         },
         sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
@@ -277,19 +274,20 @@ function normalize(text: string): string {
 
 /** Make media URLs safe for <img>: https absolute, no tracking junk. */
 function toAbsoluteMediaUrl(url: string | null | undefined): string | null {
-  if (!url) return null
-  let next = url.trim()
-  if (!next) return null
-  if (next.startsWith('//')) next = `https:${next}`
-  try {
-    const parsed = new URL(next)
-    for (const key of [...parsed.searchParams.keys()]) {
-      if (key.startsWith('utm_')) parsed.searchParams.delete(key)
-    }
-    const query = parsed.searchParams.toString()
-    return `${parsed.origin}${parsed.pathname}${query ? `?${query}` : ''}`
-  } catch {
-    return next
+  return cleanMediaUrl(url)
+}
+
+function toPhotoPair(
+  full: string | null | undefined,
+  thumb?: string | null,
+): { url: string; mediumUrl: string } | null {
+  const absFull = toAbsoluteMediaUrl(full || thumb)
+  const absThumb =
+    toGridImageUrl(thumb || full) || toGridImageUrl(absFull) || absFull
+  if (!absFull && !absThumb) return null
+  return {
+    url: absFull || absThumb!,
+    mediumUrl: absThumb || absFull!,
   }
 }
 
@@ -320,23 +318,18 @@ function wikiTitleFromUrl(url?: string | null): string | null {
 }
 
 function toINatPhoto(photo: INatPhoto, fallbackId: number | string = 0): AnimalPhoto | null {
-  const medium = toAbsoluteMediaUrl(
+  const pair = toPhotoPair(
+    photo.large_url || photo.original_url || photo.url,
     photo.medium_url ||
       photo.url?.replace('square', 'medium') ||
       photo.square_url ||
       photo.url,
   )
-  const large = toAbsoluteMediaUrl(
-    photo.large_url ||
-      photo.original_url ||
-      photo.url?.replace('square', 'large') ||
-      medium,
-  )
-  if (!medium && !large) return null
+  if (!pair) return null
   return {
     id: photo.id ?? fallbackId,
-    url: large || medium!,
-    mediumUrl: medium || large!,
+    url: pair.url,
+    mediumUrl: pair.mediumUrl,
     attribution: photo.attribution || 'iNaturalist',
   }
 }
@@ -572,24 +565,26 @@ async function wikiMediaPhotos(
     for (const [index, item] of (data.items ?? []).entries()) {
       if (item.type && item.type !== 'image') continue
 
-      const original =
+      const largest =
         item.original?.source ||
         item.srcset?.[item.srcset.length - 1]?.src ||
         item.thumbnail?.source
-      const medium =
-        item.thumbnail?.source ||
+      // Prefer a mid-size srcset entry for the grid (avoid huge 1280px+ loads).
+      const mid =
         item.srcset?.find((s) => s.scale === '1.5x')?.src ||
-        original
+        item.srcset?.find((s) => /\/(640|800|960)px-/i.test(s.src))?.src ||
+        item.thumbnail?.source ||
+        item.srcset?.[0]?.src ||
+        largest
 
-      if (!original && !medium) continue
+      if (!largest && !mid) continue
       // Skip diagrams, range maps, and status icons.
-      const file = item.title || original || ''
+      const file = item.title || largest || ''
       if (/\.(svg|gif)$/i.test(file)) continue
       if (/status_|iucn|range_map|cladogram|logo/i.test(file)) continue
 
-      const absOriginal = toAbsoluteMediaUrl(original)
-      const absMedium = toAbsoluteMediaUrl(medium) || absOriginal
-      if (!absOriginal && !absMedium) continue
+      const pair = toPhotoPair(largest, mid)
+      if (!pair) continue
 
       const caption =
         typeof item.caption === 'string'
@@ -612,8 +607,8 @@ async function wikiMediaPhotos(
         scientificName: 'Wikipedia',
         photo: {
           id,
-          url: absOriginal || absMedium!,
-          mediumUrl: absMedium || absOriginal!,
+          url: pair.url,
+          mediumUrl: pair.mediumUrl,
           attribution: 'Wikipedia / Wikimedia Commons',
           caption,
         },
@@ -961,7 +956,7 @@ async function searchCommonsScene(
     gsrlimit: '20',
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
-    iiurlwidth: '900',
+    iiurlwidth: '500',
     format: 'json',
     origin: '*',
   })
@@ -987,12 +982,11 @@ async function searchCommonsScene(
   const scored: Array<{ result: PhotoResult; score: number }> = []
   for (const page of Object.values(data.query?.pages ?? {})) {
     const info = page.imageinfo?.[0]
-    const absFull = toAbsoluteMediaUrl(info?.url || info?.thumburl)
-    const absThumb = toAbsoluteMediaUrl(info?.thumburl) || absFull
-    if (!absFull && !absThumb) continue
+    const pair = toPhotoPair(info?.url, info?.thumburl)
+    if (!pair) continue
     if (
       !/\.(jpe?g|png|webp)/i.test(page.title) &&
-      !/\.(jpe?g|png|webp)/i.test(absFull || absThumb || '')
+      !/\.(jpe?g|png|webp)/i.test(pair.url)
     ) {
       continue
     }
@@ -1016,8 +1010,8 @@ async function searchCommonsScene(
         scientificName: `by ${artist}`,
         photo: {
           id,
-          url: absFull || absThumb!,
-          mediumUrl: absFull || absThumb!,
+          url: pair.url,
+          mediumUrl: pair.mediumUrl,
           attribution: artist,
         },
         sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,

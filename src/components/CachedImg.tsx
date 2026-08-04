@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { EAGER_IMAGE_COUNT, isImageWarmed } from '../lib/imageCache'
+import { imageFallbackChain, toGridImageUrl } from '../lib/mediaUrl'
 
 type CachedImgProps = {
   src: string
-  /** Used when `src` fails (e.g. broken Commons thumb → full file). */
+  /** Used when `src` fails (e.g. broken Commons thumb → another size). */
   fallbackSrc?: string | null
   alt: string
-  /** Zero-based index in the visible list; first 10 load eagerly. */
+  /** Zero-based index in the visible list; first N load eagerly. */
   index?: number
   className?: string
   eagerCount?: number
@@ -14,8 +15,8 @@ type CachedImgProps = {
 
 /**
  * Loads the first `eagerCount` images immediately,
- * then lazy-loads the rest as they approach the viewport.
- * Falls back to `fallbackSrc` when the primary URL errors.
+ * then lazy-loads the rest. Walks a fallback URL chain on error
+ * (standard Wikimedia thumb sizes, Special:FilePath, etc.).
  */
 export function CachedImg({
   src,
@@ -25,32 +26,35 @@ export function CachedImg({
   className,
   eagerCount = EAGER_IMAGE_COUNT,
 }: CachedImgProps) {
-  const [displaySrc, setDisplaySrc] = useState(src)
+  const chain = imageFallbackChain(toGridImageUrl(src) || src, fallbackSrc)
+  const [chainIndex, setChainIndex] = useState(0)
+  const displaySrc = chain[Math.min(chainIndex, chain.length - 1)] ?? src
 
   useEffect(() => {
-    setDisplaySrc(src)
-  }, [src])
+    setChainIndex(0)
+  }, [src, fallbackSrc])
 
   const eager =
-    index < eagerCount || isImageWarmed(src) || isImageWarmed(displaySrc)
+    index < eagerCount ||
+    isImageWarmed(src) ||
+    isImageWarmed(displaySrc)
 
   return (
     <img
+      key={displaySrc}
       src={displaySrc}
       alt={alt}
       className={className}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
-      fetchPriority={index < 3 ? 'high' : eager ? 'auto' : 'low'}
-      referrerPolicy="no-referrer"
+      fetchPriority={index < 2 ? 'high' : eager ? 'auto' : 'low'}
       onError={() => {
-        if (fallbackSrc && displaySrc !== fallbackSrc) {
-          setDisplaySrc(fallbackSrc)
-          return
-        }
-        if (displaySrc.includes('?')) {
-          setDisplaySrc(displaySrc.split('?')[0]!)
-        }
+        // Brief pause before the next candidate — helps with Commons 429 bursts.
+        window.setTimeout(() => {
+          setChainIndex((current) =>
+            current + 1 < chain.length ? current + 1 : current,
+          )
+        }, 120 + index * 40)
       }}
     />
   )
