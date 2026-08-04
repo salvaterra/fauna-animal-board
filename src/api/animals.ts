@@ -20,6 +20,7 @@ import {
   significantTokens,
   speciesSubject,
   tokens,
+  tokensEqual,
 } from './queryIntent'
 
 export { isSceneQuery, speciesSubject } from './queryIntent'
@@ -34,7 +35,7 @@ const ANIMALIA = 1
  * Geographic/political senses like "Pomeranian Voivodeship" fail this check.
  */
 const ANIMAL_DESCRIPTION =
-  /\b(dog breed|cat breed|breed of dog|breed of cat|breed of|species of|genus of|subspecies of|taxon|family of .+|order of .+|class of .+|species of mammal|species of bird|species of fish|species of reptile|species of amphibian|species of insect|species of|mammal species|bird species|wildlife|canine|feline|equine|livestock|dinosaur|dinosaurs|theropod|sauropod|pterosaur|mosasaur|extinct genus|extinct species|fossil taxa)\b/i
+  /\b(dog breed|cat breed|breed of dog|breed of cat|breed of|species of|genus of|of the genus|subspecies of|taxon|family of .+|order of .+|class of .+|species of mammal|species of bird|species of fish|species of reptile|species of amphibian|species of insect|species of|mammal species|bird species|wildlife|canine|feline|equine|livestock|dinosaur|dinosaurs|theropod|sauropod|pterosaur|mosasaur|extinct genus|extinct species|fossil taxa)\b/i
 
 const NON_ANIMAL_DESCRIPTION =
   /\b(video game|film|album|song|company|university|voivodeship|constituency|language|journal|newspaper|ship|aircraft|tank|surname|given name|commune|city|town|village|fictional character|asteroid)\b/i
@@ -166,6 +167,7 @@ type WikiSearchHit = {
   label: string
   description: string
   wikipediaTitle: string | null
+  aliases: string[]
   /** Latin / scientific name from Wikidata P225 when available */
   scientificName: string | null
 }
@@ -228,6 +230,9 @@ function taxonCommonName(taxon: INatTaxon): string {
 }
 
 function scoreINatTaxon(query: string, taxon: INatTaxon): number {
+  // This app is an animal board — drop plants/fungi early.
+  if (/^(Plantae|Fungi)$/i.test(taxon.iconic_taxon_name ?? '')) return 0
+
   const q = normalize(query)
   const qTokens = significantTokens(query)
   if (!qTokens.length) return 0
@@ -235,30 +240,48 @@ function scoreINatTaxon(query: string, taxon: INatTaxon): number {
   const common = normalize(taxonCommonName(taxon))
   const scientific = normalize(taxon.name)
   const commonTokens = tokens(common)
-  const commonSet = new Set(commonTokens)
 
   let score = 0
-  if (common === q || scientific === q) score = 100
-  else if (
-    // First-token equality only — "lion" must not match "lion's ear"
-    commonTokens[0] === q &&
-    qTokens.length === 1 &&
-    commonTokens.length === 1
+  if (
+    common === q ||
+    scientific === q ||
+    (qTokens.length === 1 &&
+      commonTokens.length === 1 &&
+      tokensEqual(commonTokens[0]!, qTokens[0]!))
   ) {
-    score = 96
+    score = common === q || scientific === q ? 100 : 96
   } else {
-    const allIn = qTokens.every((t) => commonSet.has(t))
-    if (!allIn && scientific !== q && !scientific.startsWith(`${q} `)) return 0
+    const allIn = qTokens.every((qt) =>
+      commonTokens.some((ct) => tokensEqual(ct, qt)),
+    )
+    const sciMatch = scientific === q || scientific.startsWith(`${q} `)
+
+    if (!allIn && !sciMatch) return 0
+
     if (allIn && commonTokens.length === qTokens.length) score = 94
     else if (allIn) {
-      const phrase = qTokens.join(' ')
       const extra = commonTokens.length - qTokens.length
-      const contiguous = common.includes(phrase)
-      score = contiguous ? 86 - Math.min(extra, 5) * 3 : 62 - extra * 5
-      // Prefer names that end with the query ("european red fox"),
-      // not names that merely contain it ("red fox sparrow", "lion's mane").
-      if (contiguous && !common.endsWith(phrase)) score -= 40
-    } else if (scientific === q || scientific.startsWith(`${q} `)) {
+      const head = commonTokens.slice(0, qTokens.length)
+      const startsWith = qTokens.every((qt, i) => tokensEqual(head[i]!, qt))
+      const endsWith = qTokens.every(
+        (qt, i) =>
+          tokensEqual(
+            commonTokens[commonTokens.length - qTokens.length + i]!,
+            qt,
+          ),
+      )
+      const phrase = qTokens.join(' ')
+      const contiguous = common.includes(phrase) || startsWith || endsWith
+
+      // Keep under 94 after species bonus so weak prefix hits
+      // ("lion's ear", "camel cricket") do not join when a primary match exists.
+      // "dromedary" → "dromedary camel", "grizzly" → "grizzly bear"
+      if (startsWith) score = 82 - Math.min(extra, 4) * 2
+      // "camel" → "bactrian camel" / "dromedary camel"
+      else if (endsWith) score = 86 - Math.min(extra, 5) * 3
+      else if (contiguous) score = 52 - Math.min(extra, 5) * 5
+      else score = 48 - extra * 5
+    } else if (sciMatch) {
       score = 88
     } else score = 0
   }
@@ -274,19 +297,64 @@ function scoreWikiHit(query: string, hit: WikiSearchHit): number {
   if (NON_ANIMAL_DESCRIPTION.test(hit.description)) return 0
 
   const q = normalize(query)
-  const label = normalize(hit.label)
-  const labelTokens = tokens(label)
   const qTokens = significantTokens(query)
+  const candidates = [hit.label, hit.wikipediaTitle].filter(
+    (value): value is string => Boolean(value),
+  )
+  // Aliases only when they equal the query (e.g. "dromedary"), not long
+  // descriptive aliases like "dromedary pearly mussel".
+  for (const alias of hit.aliases) {
+    const normalized = normalize(alias)
+    if (
+      normalized === q ||
+      (tokens(normalized).length === qTokens.length &&
+        qTokens.every((qt, i) => tokensEqual(tokens(normalized)[i]!, qt)))
+    ) {
+      candidates.push(alias)
+    }
+  }
+
   let score = 0
+  for (const candidate of candidates) {
+    const label = normalize(candidate)
+    const labelTokens = tokens(label)
+    let next = 0
 
-  if (label === q) score = 100
-  else if (labelTokens.length === 1 && labelTokens[0] === q) score = 96
-  else if (qTokens.every((t) => labelTokens.includes(t)) && label.endsWith(qTokens.join(' '))) {
-    score = 88
-  } else if (qTokens.every((t) => labelTokens.includes(t))) score = 72
-  else return 0
+    if (label === q) next = 100
+    else if (
+      labelTokens.length === 1 &&
+      qTokens.length === 1 &&
+      tokensEqual(labelTokens[0]!, qTokens[0]!)
+    ) {
+      next = 96
+    } else if (
+      qTokens.every((qt) => labelTokens.some((lt) => tokensEqual(lt, qt)))
+    ) {
+      const head = labelTokens.slice(0, qTokens.length)
+      const startsWith = qTokens.every((qt, i) => tokensEqual(head[i]!, qt))
+      const endsWith = qTokens.every(
+        (qt, i) =>
+          tokensEqual(
+            labelTokens[labelTokens.length - qTokens.length + i]!,
+            qt,
+          ),
+      )
+      if (labelTokens.length === qTokens.length) next = 94
+      else if (startsWith || endsWith) next = 88
+      else next = 72
+    }
 
-  if (/\b(dog breed|cat breed|species of)\b/i.test(hit.description)) score += 8
+    if (next > score) score = next
+  }
+
+  if (score < 50) return 0
+  if (
+    /\b(dog breed|cat breed|species of|of the genus|genus of)\b/i.test(
+      hit.description,
+    )
+  ) {
+    score += 8
+  }
   return score
 }
 
@@ -325,7 +393,7 @@ async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
   const entityParams = new URLSearchParams({
     action: 'wbgetentities',
     ids,
-    props: 'labels|descriptions|sitelinks|claims',
+    props: 'labels|descriptions|aliases|sitelinks|claims',
     languages: 'en',
     sitefilter: 'enwiki',
     format: 'json',
@@ -338,6 +406,7 @@ async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
       {
         labels?: Record<string, { value?: string }>
         descriptions?: Record<string, { value?: string }>
+        aliases?: Record<string, Array<{ value?: string }>>
         sitelinks?: Record<string, { title?: string }>
         claims?: Record<
           string,
@@ -357,6 +426,9 @@ async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
       description:
         entity?.descriptions?.en?.value || item.description || '',
       wikipediaTitle: entity?.sitelinks?.enwiki?.title ?? null,
+      aliases: (entity?.aliases?.en ?? [])
+        .map((alias) => alias.value)
+        .filter((value): value is string => Boolean(value)),
       scientificName: typeof p225 === 'string' ? p225 : null,
     })
   }

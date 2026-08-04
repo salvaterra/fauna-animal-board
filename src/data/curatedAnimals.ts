@@ -284,7 +284,7 @@ export const CURATED_ANIMALS: CuratedAnimal[] = [
     id: 'camel',
     label: 'Camel',
     speak: 'Camel',
-    query: 'dromedary',
+    query: 'camel',
     category: 'mammals',
     image: 'https://static.inaturalist.org/photos/254331474/medium.jpg',
   },
