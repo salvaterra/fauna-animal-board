@@ -1,4 +1,4 @@
-import { startTransition, useState } from 'react'
+import { useRef, useState } from 'react'
 import { getCachedSearch, searchAnimals } from '../api/animals'
 import { buildSearchAnnouncement } from '../lib/tts'
 import type { SearchResponse } from '../types'
@@ -31,6 +31,8 @@ export function useAnimalSearch({
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Bumps on every new search / clear so late responses cannot clobber UI. */
+  const requestIdRef = useRef(0)
 
   async function runSearch(
     term: string,
@@ -38,6 +40,8 @@ export function useAnimalSearch({
   ) {
     const next = term.trim()
     if (!next) return
+
+    const requestId = ++requestIdRef.current
 
     if (options?.silence !== false) {
       silence()
@@ -48,6 +52,7 @@ export function useAnimalSearch({
     const cached = getCachedSearch(next)
     if (cached) {
       // Instant path — no loading flash, no network.
+      if (requestId !== requestIdRef.current) return
       setLoading(false)
       setResponse(cached)
       if (options?.announce !== false && voiceEnabled && voiceSupported) {
@@ -56,33 +61,45 @@ export function useAnimalSearch({
       return
     }
 
+    // Drop the previous animal immediately so Dog never flashes under Rhino.
+    setResponse(EMPTY)
     setLoading(true)
 
     try {
       const nextResponse = await searchAnimals(next)
-      startTransition(() => {
-        setResponse(nextResponse)
-      })
+      if (requestId !== requestIdRef.current) return
+
+      setResponse(nextResponse)
 
       if (options?.announce !== false && voiceEnabled && voiceSupported) {
         announceResults(nextResponse, next, speakText)
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return
       setResponse(EMPTY)
       setError(err instanceof Error ? err.message : 'Search failed.')
       if (voiceEnabled && voiceSupported) {
         void speakText('Search failed. Please try again.')
       }
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) {
+        setLoading(false)
+      }
     }
   }
 
-  function clearSearch() {
-    setQuery('')
+  /** Drop results + ignore any in-flight response (keeps the typed query). */
+  function resetResults() {
+    requestIdRef.current += 1
     setResponse(EMPTY)
     setSearched(false)
+    setLoading(false)
     setError(null)
+  }
+
+  function clearSearch() {
+    resetResults()
+    setQuery('')
   }
 
   return {
@@ -94,6 +111,7 @@ export function useAnimalSearch({
     error,
     runSearch,
     clearSearch,
+    resetResults,
   }
 }
 

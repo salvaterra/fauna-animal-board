@@ -26,7 +26,7 @@ export function AnimalGrid({ results, onSelect }: AnimalGridProps) {
 
         return (
           <button
-            key={`${result.kind}-${result.id}`}
+            key={`${result.kind}-${result.id}-${result.photo.mediumUrl}`}
             type="button"
             className="animal"
             role="listitem"

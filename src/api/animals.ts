@@ -8,7 +8,7 @@ import type {
 } from '../types'
 import { cleanMediaUrl, toGridImageUrl } from '../lib/mediaUrl'
 import { createAsyncCache, searchCacheKey } from '../lib/asyncCache'
-import { dedupePhotosByUrl } from './photoUtils'
+import { animalPhotoIdentityKeys, dedupePhotosByUrl } from './photoUtils'
 import {
   isPrehistoricText,
   rankPrehistoricPhotos,
@@ -40,6 +40,19 @@ const INAT = 'https://api.inaturalist.org/v1'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
 const WIKI = 'https://en.wikipedia.org'
 const ANIMALIA = 1
+
+/** Cap on photographs shown in search results. */
+const MAX_RESULT_PHOTOS = 60
+/** Research-grade iNat observations to pull field photos from (API max 200). */
+const INAT_OBS_PER_PAGE = 50
+/** Extra observation page when the first page is full (more pictures). */
+const INAT_OBS_PAGES = 2
+/** Commons generator search max for anonymous clients. */
+const COMMONS_SEARCH_LIMIT = 50
+/** Openverse anonymous page_size max. */
+const OPENVERSE_PAGE_SIZE = 20
+/** Openverse pages to fetch for scene searches. */
+const OPENVERSE_PAGES = 3
 
 /**
  * Wikidata descriptions that indicate an animal entity (breed, taxon, etc.).
@@ -74,7 +87,7 @@ async function commonsLifePhotos(
     generator: 'search',
     gsrsearch: search,
     gsrnamespace: '6',
-    gsrlimit: '24',
+    gsrlimit: String(COMMONS_SEARCH_LIMIT),
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
     iiurlwidth: '500',
@@ -181,6 +194,8 @@ type WikiSearchHit = {
   aliases: string[]
   /** Latin / scientific name from Wikidata P225 when available */
   scientificName: string | null
+  /** iNaturalist taxon id from Wikidata P3151 when available */
+  inatTaxonId: number | null
 }
 
 type WikiMediaItem = {
@@ -431,6 +446,13 @@ async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
   for (const item of animalCandidates) {
     const entity = entityData.entities?.[item.id]
     const p225 = entity?.claims?.P225?.[0]?.mainsnak?.datavalue?.value
+    const p3151 = entity?.claims?.P3151?.[0]?.mainsnak?.datavalue?.value
+    const inatFromClaim =
+      typeof p3151 === 'number'
+        ? p3151
+        : typeof p3151 === 'string' && /^\d+$/.test(p3151)
+          ? Number(p3151)
+          : null
     hits.push({
       id: item.id,
       label: entity?.labels?.en?.value || item.label || query,
@@ -441,6 +463,7 @@ async function searchWikidataAnimals(query: string): Promise<WikiSearchHit[]> {
         .map((alias) => alias.value)
         .filter((value): value is string => Boolean(value)),
       scientificName: typeof p225 === 'string' ? p225 : null,
+      inatTaxonId: inatFromClaim,
     })
   }
 
@@ -603,38 +626,140 @@ async function inatObservationPhotos(
   entityId: string,
 ): Promise<PhotoResult[]> {
   try {
-    const res = await fetch(
-      `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=16&order_by=votes`,
-    )
-    if (!res.ok) return []
-    const data = (await res.json()) as {
-      results: Array<{ id: number; photos?: INatPhoto[] }>
-    }
+    const obsUrls = Array.from({ length: INAT_OBS_PAGES }, (_, page) => {
+      const params = new URLSearchParams({
+        taxon_id: String(taxonId),
+        photos: 'true',
+        quality_grade: 'research',
+        per_page: String(INAT_OBS_PER_PAGE),
+        order_by: 'votes',
+        page: String(page + 1),
+      })
+      return `${INAT}/observations?${params}`
+    })
+
+    const [taxonRes, ...obsResponses] = await Promise.all([
+      fetch(`${INAT}/taxa/${taxonId}`),
+      ...obsUrls.map((url) => fetch(url)),
+    ])
 
     const photos: PhotoResult[] = []
     const seen = new Set<string>()
-    for (const obs of data.results) {
-      for (const photo of obs.photos ?? []) {
-        const converted = toINatPhoto(photo, photo.id ?? obs.id)
-        if (!converted || seen.has(converted.url)) continue
-        seen.add(converted.url)
-        photos.push({
-          kind: 'photo',
-          id: `inat-photo-${converted.id}`,
-          name: 'Field photograph',
-          scientificName: 'iNaturalist',
-          photo: converted,
-          sourceUrl: `https://www.inaturalist.org/observations/${obs.id}`,
-          license: 'iNaturalist',
-          creator: null,
-          entityId,
-        })
+
+    const push = (
+      converted: AnimalPhoto | null,
+      sourceUrl: string,
+      name = 'Field photograph',
+    ) => {
+      if (!converted) return
+      const keys = animalPhotoIdentityKeys(converted)
+      if (keys.length === 0) keys.push(`url:${converted.url}`)
+      if (keys.some((key) => seen.has(key))) return
+      for (const key of keys) seen.add(key)
+      photos.push({
+        kind: 'photo',
+        id: `inat-photo-${converted.id}`,
+        name,
+        scientificName: 'iNaturalist',
+        photo: converted,
+        sourceUrl,
+        license: 'iNaturalist',
+        creator: null,
+        entityId,
+      })
+    }
+
+    if (taxonRes.ok) {
+      const taxonData = (await taxonRes.json()) as { results: INatTaxon[] }
+      const taxon = taxonData.results[0]
+      if (taxon) {
+        push(
+          taxon.default_photo
+            ? toINatPhoto(taxon.default_photo, taxon.default_photo.id ?? taxon.id)
+            : null,
+          `https://www.inaturalist.org/taxa/${taxonId}`,
+          taxonCommonName(taxon),
+        )
+        for (const entry of taxon.taxon_photos ?? []) {
+          push(
+            toINatPhoto(entry.photo, entry.photo.id ?? photos.length),
+            `https://www.inaturalist.org/taxa/${taxonId}`,
+            taxonCommonName(taxon),
+          )
+        }
       }
     }
+
+    for (const res of obsResponses) {
+      if (!res.ok) continue
+      const data = (await res.json()) as {
+        results: Array<{ id: number; photos?: INatPhoto[] }>
+      }
+      for (const obs of data.results) {
+        for (const photo of obs.photos ?? []) {
+          push(
+            toINatPhoto(photo, photo.id ?? obs.id),
+            `https://www.inaturalist.org/observations/${obs.id}`,
+          )
+        }
+      }
+    }
+
     return photos
   } catch {
     return []
   }
+}
+
+/**
+ * Attach an iNaturalist taxon to a Wikidata hit.
+ * Many animal items (e.g. Q144 "dog") lack P225/P3151, so also match by
+ * common name / alias against already-scored iNat search hits.
+ */
+function linkInatForWikiHit(
+  hit: WikiSearchHit,
+  inatByScientific: Map<string, INatTaxon>,
+  inatById: Map<number, INatTaxon>,
+  inatHits: Array<{ taxon: INatTaxon; score: number }>,
+): INatTaxon | undefined {
+  if (hit.inatTaxonId != null) {
+    const byId = inatById.get(hit.inatTaxonId)
+    if (byId) return byId
+  }
+
+  if (hit.scientificName) {
+    const bySci = inatByScientific.get(normalize(hit.scientificName))
+    if (bySci) return bySci
+  }
+
+  const names = new Set<string>([
+    normalize(hit.label),
+    ...hit.aliases.map((alias) => normalize(alias)),
+  ])
+
+  for (const { taxon, score } of inatHits) {
+    if (score < 88) continue
+    const common = normalize(taxonCommonName(taxon))
+    if (names.has(common)) return taxon
+  }
+
+  // Single-word labels like "dog" → "Domestic Dog" / "cat" → "Domestic Cat".
+  const labelTokens = significantTokens(hit.label)
+  if (labelTokens.length === 1) {
+    const token = labelTokens[0]!
+    let best: { taxon: INatTaxon; score: number } | undefined
+    for (const entry of inatHits) {
+      if (entry.score < 88) continue
+      const commonTokens = tokens(normalize(taxonCommonName(entry.taxon)))
+      const endsWith = commonTokens[commonTokens.length - 1] === token
+      const contains = commonTokens.some((t) => tokensEqual(t, token))
+      if (!endsWith && !contains) continue
+      if (!best || entry.score > best.score) best = entry
+    }
+    if (best) return best.taxon
+  }
+
+  return undefined
 }
 
 /**
@@ -653,15 +778,32 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
   const results: SpeciesResult[] = []
   const seenNames = new Set<string>()
 
-  // Map scientific name → iNat taxon for linking Wikidata entities.
+  // Map scientific name / id → iNat taxon for linking Wikidata entities.
   const inatByScientific = new Map<string, INatTaxon>()
+  const inatById = new Map<number, INatTaxon>()
   for (const { taxon } of inatHits) {
     inatByScientific.set(normalize(taxon.name), taxon)
+    inatById.set(taxon.id, taxon)
   }
 
-  // Also resolve scientific names from Wikidata against iNat directly.
+  // Also resolve scientific names / explicit iNat ids from Wikidata.
   await Promise.all(
     wikiHits.slice(0, 4).map(async (hit) => {
+      if (hit.inatTaxonId != null && !inatById.has(hit.inatTaxonId)) {
+        try {
+          const res = await fetch(`${INAT}/taxa/${hit.inatTaxonId}`)
+          if (res.ok) {
+            const data = (await res.json()) as { results: INatTaxon[] }
+            const taxon = data.results[0]
+            if (taxon) {
+              inatById.set(taxon.id, taxon)
+              inatByScientific.set(normalize(taxon.name), taxon)
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
       if (!hit.scientificName || inatByScientific.has(normalize(hit.scientificName))) {
         return
       }
@@ -670,7 +812,10 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
         const exact = found.find(
           ({ taxon }) => normalize(taxon.name) === normalize(hit.scientificName!),
         )
-        if (exact) inatByScientific.set(normalize(hit.scientificName), exact.taxon)
+        if (exact) {
+          inatByScientific.set(normalize(hit.scientificName), exact.taxon)
+          inatById.set(exact.taxon.id, exact.taxon)
+        }
       } catch {
         // ignore
       }
@@ -683,9 +828,12 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
       ? await wikiSummary(hit.wikipediaTitle)
       : null
 
-    const linkedInat = hit.scientificName
-      ? inatByScientific.get(normalize(hit.scientificName))
-      : undefined
+    const linkedInat = linkInatForWikiHit(
+      hit,
+      inatByScientific,
+      inatById,
+      inatHits,
+    )
 
     const prehistoric = isPrehistoricText(
       hit.label,
@@ -731,6 +879,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
       const key = normalize(hit.label)
       if (seenNames.has(key)) continue
       seenNames.add(key)
+      if (linkedInat) seenNames.add(normalize(taxonCommonName(linkedInat)))
       results.push({
         kind: 'species',
         id: `wd:${hit.id}`,
@@ -740,7 +889,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
         description: summary?.extract ?? hit.description,
         photo: media[0].photo,
         wikipediaTitle: hit.wikipediaTitle,
-        inatId: prehistoric ? null : (linkedInat?.id ?? null),
+        inatId: prehistoric ? null : (linkedInat?.id ?? hit.inatTaxonId),
         wikidataId: hit.id,
         observationsCount: linkedInat?.observations_count ?? 0,
       })
@@ -750,6 +899,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
     const key = normalize(hit.label)
     if (seenNames.has(key)) continue
     seenNames.add(key)
+    if (linkedInat) seenNames.add(normalize(taxonCommonName(linkedInat)))
 
     results.push({
       kind: 'species',
@@ -765,7 +915,7 @@ async function resolveSpecies(query: string): Promise<SpeciesResult[]> {
         attribution: 'Wikipedia',
       },
       wikipediaTitle: hit.wikipediaTitle || summary?.title || null,
-      inatId: prehistoric ? null : (linkedInat?.id ?? null),
+      inatId: prehistoric ? null : (linkedInat?.id ?? hit.inatTaxonId),
       wikidataId: hit.id,
       observationsCount: linkedInat?.observations_count ?? 0,
     })
@@ -851,30 +1001,39 @@ async function searchOpenverseScene(
   query: string,
   entity: SpeciesResult,
 ): Promise<Array<{ result: PhotoResult; score: number }>> {
-  const params = new URLSearchParams({
-    q: query,
-    page_size: '20',
-    category: 'photograph',
+  type OpenverseImage = {
+    id: string
+    title?: string
+    url?: string
+    thumbnail?: string
+    creator?: string | null
+    foreign_landing_url?: string
+    license?: string
+    license_version?: string
+    attribution?: string
+    description?: string | null
+  }
+
+  const pageUrls = Array.from({ length: OPENVERSE_PAGES }, (_, page) => {
+    const params = new URLSearchParams({
+      q: query,
+      page_size: String(OPENVERSE_PAGE_SIZE),
+      page: String(page + 1),
+      category: 'photograph',
+    })
+    return `https://api.openverse.org/v1/images/?${params}`
   })
-  const res = await fetch(`https://api.openverse.org/v1/images/?${params}`)
-  if (!res.ok) return []
-  const data = (await res.json()) as {
-    results?: Array<{
-      id: string
-      title?: string
-      url?: string
-      thumbnail?: string
-      creator?: string | null
-      foreign_landing_url?: string
-      license?: string
-      license_version?: string
-      attribution?: string
-      description?: string | null
-    }>
+
+  const responses = await Promise.all(pageUrls.map((url) => fetch(url)))
+  const images: OpenverseImage[] = []
+  for (const res of responses) {
+    if (!res.ok) continue
+    const data = (await res.json()) as { results?: OpenverseImage[] }
+    images.push(...(data.results ?? []))
   }
 
   const scored: Array<{ result: PhotoResult; score: number }> = []
-  for (const image of data.results ?? []) {
+  for (const image of images) {
     const absFull = toAbsoluteMediaUrl(image.url || image.thumbnail)
     const absThumb = toAbsoluteMediaUrl(image.thumbnail) || absFull
     if (!absFull && !absThumb) continue
@@ -925,7 +1084,7 @@ async function searchCommonsScene(
     generator: 'search',
     gsrsearch: query,
     gsrnamespace: '6',
-    gsrlimit: '20',
+    gsrlimit: String(COMMONS_SEARCH_LIMIT),
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
     iiurlwidth: '500',
@@ -1013,7 +1172,7 @@ async function searchScenePhotos(
   const merged = [...openverse, ...commons]
     .sort((a, b) => b.score - a.score)
     .map((item) => item.result)
-  return dedupePhotosByUrl(merged).slice(0, 24)
+  return dedupePhotosByUrl(merged).slice(0, MAX_RESULT_PHOTOS)
 }
 
 async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
@@ -1040,12 +1199,24 @@ async function photosForEntity(entity: SpeciesResult): Promise<PhotoResult[]> {
     return []
   }
 
+  let inatId = entity.inatId
+  // Safety net when Wikidata lacked P225/P3151 and name-linking missed.
+  if (inatId == null) {
+    try {
+      const hits = await searchINatTaxa(entity.name)
+      const best = hits.find((row) => row.score >= 88)
+      if (best) inatId = best.taxon.id
+    } catch {
+      // ignore
+    }
+  }
+
   const buckets = await Promise.all([
     entity.wikipediaTitle
       ? wikiMediaPhotos(entity.wikipediaTitle, entity.id)
       : Promise.resolve([] as PhotoResult[]),
-    entity.inatId != null
-      ? inatObservationPhotos(entity.inatId, entity.id)
+    inatId != null
+      ? inatObservationPhotos(inatId, entity.id)
       : Promise.resolve([] as PhotoResult[]),
   ])
 
@@ -1121,7 +1292,7 @@ async function loadSearchAnimals(trimmed: string): Promise<SearchResponse> {
     query: trimmed,
     speciesQuery: subject,
     species,
-    photos: photos.slice(0, 24),
+    photos: dedupePhotosByUrl(photos).slice(0, MAX_RESULT_PHOTOS),
   }
 }
 
@@ -1132,10 +1303,13 @@ export async function getAnimalDetail(id: string): Promise<AnimalDetail> {
 async function loadAnimalDetail(id: string): Promise<AnimalDetail> {
   if (id.startsWith('inat:')) {
     const taxonId = Number(id.slice(5))
-    const [taxonRes, obsRes] = await Promise.all([
+    const [taxonRes, obsPage1, obsPage2] = await Promise.all([
       fetch(`${INAT}/taxa/${taxonId}`),
       fetch(
-        `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=16&order_by=votes`,
+        `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=${INAT_OBS_PER_PAGE}&order_by=votes&page=1`,
+      ),
+      fetch(
+        `${INAT}/observations?taxon_id=${taxonId}&photos=true&quality_grade=research&per_page=${INAT_OBS_PER_PAGE}&order_by=votes&page=2`,
       ),
     ])
     if (!taxonRes.ok) throw new Error('Unable to load this animal.')
@@ -1146,8 +1320,11 @@ async function loadAnimalDetail(id: string): Promise<AnimalDetail> {
     const photos: AnimalPhoto[] = []
     const seen = new Set<string>()
     const push = (photo: AnimalPhoto | null) => {
-      if (!photo || seen.has(photo.url)) return
-      seen.add(photo.url)
+      if (!photo) return
+      const keys = animalPhotoIdentityKeys(photo)
+      if (keys.length === 0) keys.push(`url:${photo.url}`)
+      if (keys.some((key) => seen.has(key))) return
+      for (const key of keys) seen.add(key)
       photos.push(photo)
     }
 
@@ -1155,7 +1332,8 @@ async function loadAnimalDetail(id: string): Promise<AnimalDetail> {
     for (const entry of taxon.taxon_photos ?? []) {
       push(toINatPhoto(entry.photo, entry.photo.id ?? photos.length))
     }
-    if (obsRes.ok) {
+    for (const obsRes of [obsPage1, obsPage2]) {
+      if (!obsRes.ok) continue
       const obsData = (await obsRes.json()) as {
         results: Array<{ id: number; photos?: INatPhoto[] }>
       }

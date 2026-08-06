@@ -56,7 +56,7 @@ export function SearchResults({
 
         {loading && (
           <div className="grid" aria-hidden="true">
-            {Array.from({ length: 8 }).map((_, index) => (
+            {Array.from({ length: 12 }).map((_, index) => (
               <div key={index} className="skeleton" />
             ))}
           </div>
@@ -76,7 +76,11 @@ export function SearchResults({
                   <h3>Photographs</h3>
                   <p>{response.photos.length}</p>
                 </div>
-                <AnimalGrid results={response.photos} onSelect={onSelect} />
+                <AnimalGrid
+                  key={`photos-${response.query}`}
+                  results={response.photos}
+                  onSelect={onSelect}
+                />
               </section>
             )}
 
@@ -86,7 +90,11 @@ export function SearchResults({
                   <h3>More matches</h3>
                   <p>{response.species.length}</p>
                 </div>
-                <AnimalGrid results={response.species} onSelect={onSelect} />
+                <AnimalGrid
+                  key={`species-${response.query}`}
+                  results={response.species}
+                  onSelect={onSelect}
+                />
               </section>
             )}
           </>

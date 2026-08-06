@@ -41,6 +41,8 @@ export default function App() {
     setSearchOpen(false)
     setView('board')
     detail.clearSelection()
+    // Drop stale results / in-flight lookups so the next animal cannot mix in.
+    search.resetResults()
   }
 
   function onPickAnimal(animal: CuratedAnimal) {
